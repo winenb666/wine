@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8fc7f5">
+<title>我的游戏库 · 二次元云端书库</title>
+<style>
+/* ============ 字体 ============ */
+@font-face { font-family:"ZenMaru"; src:url("assets/fonts/ZenMaruGothic-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"MPRounded"; src:url("assets/fonts/MPLUSRounded1c-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"MPRounded"; src:url("assets/fonts/MPLUSRounded1c-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"ZCOOL"; src:url("assets/fonts/ZCOOLKuaiLe-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+
+/* ============ 主题变量 ============ */
+:root {
+  --sky:#8fc7f5; --sky-deep:#4a90d9; --sky-ink:#2e5d8f;
+  --coral:#ff8fa3; --coral-deep:#ee5c7f; --coral-soft:#ffe3ea;
+  --cream:#fffdfa; --ink:#34495e; --ink-soft:#5b6f83; --ink-faint:#8aa0b5;
+  --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.84);
+  --glass-border:rgba(255,255,255,.85);
+  --shadow:0 10px 30px rgba(43,90,140,.16);
+  --shadow-lift:0 20px 44px rgba(43,90,140,.28);
+  --radius:20px; --card-w:150px;
+}
+
+/* ============ 基础 ============ */
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; }
+html { scroll-behavior:smooth; }
+body {
+  font-family:"MPRounded","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+  min-height:100vh;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+button { font-family:inherit; }
+
+/* 背景层 */
+.bg {
+  position:fixed; inset:0; z-index:-3;
+  background:url("assets/bg/main.jpg") center / cover no-repeat;
+  background-color:#bfe0fb;
+}
+.bg-tint {
+  position:fixed; inset:0; z-index:-2;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.34) 55%, rgba(255,255,255,.66) 100%),
+    radial-gradient(120% 55% at 50% 0%, rgba(143,199,245,.22), transparent 70%);
+  pointer-events:none;
+}
+
+/* ============ 顶部栏 ============ */
+.topbar {
+  position:sticky; top:0; z-index:40;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  display:flex; align-items:center; gap:12px;
+  background:linear-gradient(180deg, rgba(255,255,255,.82), rgba(255,255,255,.55));
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  backdrop-filter:blur(18px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.7);
+  box-shadow:0 4px 24px rgba(80,140,200,.12);
+}
+.icon-btn {
+  width:42px; height:42px; flex:none; border-radius:14px; border:1px solid rgba(255,255,255,.9);
+  background:rgba(255,255,255,.7); color:var(--sky-ink); cursor:pointer;
+  display:grid; place-items:center; box-shadow:0 4px 12px rgba(80,140,200,.12);
+  transition:transform .15s, background .15s;
+}
+.icon-btn:active { transform:scale(.92); }
+.icon-btn svg { width:22px; height:22px; }
+.brand { display:flex; align-items:center; gap:11px; min-width:0; }
+.brand-logo {
+  width:46px; height:46px; flex:none; border-radius:15px;
+  background:linear-gradient(150deg,#fff, #dff0ff);
+  border:1px solid rgba(255,255,255,.95);
+  display:grid; place-items:center; color:var(--sky-deep);
+  box-shadow:0 6px 16px rgba(74,144,217,.22), inset 0 1px 2px #fff;
+}
+.brand-logo svg { width:26px; height:26px; }
+.brand-txt { min-width:0; }
+.brand-txt h1 {
+  font-family:"ZCOOL","ZenMaru",sans-serif; font-size:24px; line-height:1.1; letter-spacing:1px;
+  background:linear-gradient(120deg, var(--sky-deep), var(--coral-deep));
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  white-space:nowrap;
+}
+.brand-txt p { font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.stats { margin-left:auto; display:flex; gap:8px; }
+.stat-chip {
+  background:var(--glass); border:1px solid var(--glass-border); border-radius:999px;
+  padding:7px 13px; font-size:12.5px; color:var(--ink); backdrop-filter:blur(8px);
+  box-shadow:0 3px 10px rgba(80,140,200,.12); white-space:nowrap;
+}
+.stat-chip b { color:var(--sky-deep); font-size:15px; }
+
+/* ============ 工具栏 ============ */
+.toolbar {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:14px 16px 4px; max-width:1280px; margin:0 auto;
+}
+.search {
+  position:relative; flex:1; min-width:200px; max-width:460px;
+}
+.search svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; color:var(--ink-faint); pointer-events:none; }
+.search input {
+  width:100%; font-family:inherit; font-size:14px; color:var(--ink);
+  padding:12px 16px 12px 42px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.9); background:var(--glass-strong);
+  outline:none; box-shadow:0 4px 14px rgba(80,140,200,.12);
+  backdrop-filter:blur(10px);
+  transition:box-shadow .2s, border-color .2s;
+}
+.search input::placeholder { color:var(--ink-faint); }
+.search input:focus { border-color:var(--sky); box-shadow:0 0 0 4px rgba(143,199,245,.28); }
+.sort {
+  font-family:inherit; font-size:13px; color:var(--ink); cursor:pointer;
+  padding:11px 12px; border-radius:14px; border:1px solid rgba(255,255,255,.9);
+  background:var(--glass-strong); outline:none; backdrop-filter:blur(10px);
+  box-shadow:0 4px 14px rgba(80,140,200,.12);
+}
+.btn {
+  font-family:"MPRounded",sans-serif; font-weight:700; font-size:14px;
+  border:none; cursor:pointer; border-radius:999px; padding:11px 18px;
+  display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.btn:active { transform:scale(.95); }
+.btn svg { width:17px; height:17px; }
+.btn-add {
+  color:#fff; background:linear-gradient(135deg, var(--sky-deep), #7cb8f0);
+  box-shadow:0 8px 20px rgba(74,144,217,.35);
+}
+.btn-ghost {
+  color:var(--ink); background:var(--glass-strong); border:1px solid rgba(255,255,255,.9);
+  backdrop-filter:blur(10px);
+}
+.btn-soft {
+  color:var(--coral-deep); background:var(--coral-soft); border:1px solid rgba(255,143,163,.4);
+}
+
+/* ============ 书架 ============ */
+.shelf { max-width:1280px; margin:0 auto; padding:10px 16px 44px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--card-w),1fr)); gap:22px 18px; }
+.empty {
+  grid-column:1/-1; text-align:center; padding:80px 20px; color:var(--ink-faint);
+  background:var(--glass); border:1px solid var(--glass-border); border-radius:24px;
+  backdrop-filter:blur(12px);
+}
+.empty .big { font-size:48px; margin-bottom:12px; }
+.empty p { font-size:15px; line-height:1.8; }
+
+/* ============ 卡片 ============ */
+.book {
+  position:relative; aspect-ratio:3/4.3; cursor:pointer;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1);
+}
+.book .spine {
+  position:absolute; left:5px; top:0; bottom:10px; width:8px; z-index:1;
+  background:linear-gradient(180deg,#d8a76c,#a8723f);
+  border-radius:5px 0 0 5px; box-shadow:inset 0 0 4px rgba(0,0,0,.22);
+}
+.book .cover {
+  position:absolute; left:13px; top:0; right:4px; bottom:10px;
+  border-radius:4px 10px 10px 4px; overflow:hidden;
+  background:linear-gradient(160deg,#fff,#eaf3fb);
+  box-shadow:var(--shadow); border:1px solid rgba(255,255,255,.7);
+}
+.book .cover img { width:100%; height:100%; object-fit:cover; display:block; }
+.book .cover .noimg { display:grid; place-items:center; width:100%; height:100%; background:linear-gradient(160deg,#ffe3ea,#fff); }
+.book .cover .noimg svg { width:44px; height:44px; opacity:.55; }
+.book .shade {
+  position:absolute; left:13px; right:4px; bottom:10px; height:38%;
+  background:linear-gradient(180deg, transparent, rgba(20,28,40,.72));
+  border-radius:0 0 10px 4px; pointer-events:none;
+}
+.book .title {
+  position:absolute; left:19px; right:10px; bottom:22px;
+  font-size:12.5px; font-weight:700; color:#fff; line-height:1.3;
+  text-shadow:0 1px 3px rgba(0,0,0,.55);
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  pointer-events:none;
+}
+.book .fav-btn {
+  position:absolute; top:8px; right:10px; z-index:3; width:30px; height:30px;
+  border-radius:50%; border:1px solid rgba(255,255,255,.9); cursor:pointer;
+  background:rgba(255,255,255,.9); display:grid; place-items:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.18); transition:transform .15s;
+}
+.book .fav-btn:active { transform:scale(.86); }
+.book .fav-btn svg { width:16px; height:16px; }
+.book .fav-btn.on { background:#fff; }
+.book .fav-btn.on svg { color:#ff5c7a; fill:#ff5c7a; }
+.book .buy-btn {
+  position:absolute; top:8px; left:18px; z-index:3; width:30px; height:30px;
+  border-radius:50%; border:1px solid rgba(255,255,255,.9); cursor:pointer;
+  background:rgba(255,255,255,.92); color:var(--sky-ink,#2b6cb0); display:grid; place-items:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.18); transition:transform .15s;
+}
+.book .buy-btn:active { transform:scale(.86); }
+.book .buy-btn svg { width:16px; height:16px; }
+.book .quick {
+  position:absolute; left:13px; right:4px; bottom:14px; z-index:4;
+  display:flex; justify-content:center; gap:6px;
+  opacity:0; transform:translateY(8px); transition:all .2s; pointer-events:none;
+}
+.quick button {
+  width:30px; height:30px; border-radius:50%; border:none; cursor:pointer;
+  background:rgba(255,255,255,.94); color:var(--ink); font-size:14px;
+  display:grid; place-items:center; box-shadow:0 2px 8px rgba(0,0,0,.2); transition:transform .15s;
+}
+.quick button:hover { transform:scale(1.12); }
+.quick button.danger { color:#e0556a; }
+.quick button svg { width:15px; height:15px; }
+
+@media (hover:hover) {
+  .book:hover { transform:translateY(-8px); z-index:5; }
+  .book:hover .cover { box-shadow:var(--shadow-lift); }
+  .book:hover .quick { opacity:1; transform:translateY(0); pointer-events:auto; }
+}
+
+/* ============ 抽屉（侧边栏） ============ */
+.drawer-mask {
+  position:fixed; inset:0; z-index:90; background:rgba(40,65,90,.4);
+  backdrop-filter:blur(2px); opacity:0; pointer-events:none; transition:opacity .25s;
+}
+.drawer-mask.show { opacity:1; pointer-events:auto; }
+.drawer {
+  position:fixed; top:0; left:0; bottom:0; z-index:95; width:min(300px, 84vw);
+  background:linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.86));
+  -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
+  border-right:1px solid rgba(255,255,255,.9);
+  box-shadow:12px 0 40px rgba(43,90,140,.2);
+  transform:translateX(-102%); transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  display:flex; flex-direction:column; overflow:hidden;
+  padding-top:env(safe-area-inset-top);
+}
+.drawer.show { transform:translateX(0); }
+.drawer-head { padding:22px 20px 14px; display:flex; align-items:center; gap:12px; border-bottom:1px dashed rgba(143,199,245,.5); }
+.drawer-head .brand-logo { width:42px; height:42px; }
+.drawer-head h2 { font-family:"ZCOOL",sans-serif; font-size:20px; color:var(--sky-ink); letter-spacing:1px; }
+.drawer-head p { font-size:12px; color:var(--ink-faint); margin-top:2px; }
+.drawer-nav { padding:14px 12px; display:flex; flex-direction:column; gap:6px; flex:1; overflow:auto; }
+.nav-item {
+  display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+  padding:13px 14px; border-radius:14px; border:1px solid transparent; cursor:pointer;
+  background:transparent; color:var(--ink); font-size:15px; font-weight:700;
+  transition:background .15s, color .15s;
+}
+.nav-item svg { width:20px; height:20px; flex:none; color:var(--ink-faint); }
+.nav-item .n { margin-left:auto; font-size:13px; color:var(--ink-faint); background:rgba(143,199,245,.18); border-radius:999px; padding:2px 10px; }
+.nav-item.active { background:linear-gradient(135deg, rgba(143,199,245,.28), rgba(255,143,163,.18)); color:var(--sky-ink); }
+.nav-item.active svg { color:var(--sky-deep); }
+.drawer-actions { padding:12px; border-top:1px dashed rgba(143,199,245,.5); display:flex; flex-direction:column; gap:8px; }
+.drawer-actions .btn { width:100%; justify-content:center; }
+.drawer-foot { padding:14px 20px calc(env(safe-area-inset-bottom) + 14px); font-size:11.5px; color:var(--ink-faint); text-align:center; line-height:1.7; }
+
+/* ============ 底部 ============ */
+footer {
+  max-width:1280px; margin:0 auto; padding:20px 20px 40px;
+  text-align:center; color:var(--ink-soft); font-size:12px; line-height:1.9;
+}
+footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
+
+/* ============ 弹窗 ============ */
+.modal-mask {
+  position:fixed; inset:0; z-index:100; background:rgba(40,65,90,.42);
+  backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
+  display:none; align-items:center; justify-content:center; padding:18px;
+}
+.modal-mask.show { display:flex; }
+.modal {
+  width:min(720px,100%); max-height:88vh; overflow:hidden; display:flex; flex-direction:column;
+  background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.9));
+  -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+  border-radius:24px; border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 24px 60px rgba(43,90,140,.3);
+  animation:pop .2s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes pop { from { transform:scale(.94) translateY(8px); opacity:0; } to { transform:scale(1) translateY(0); opacity:1; } }
+.modal-head {
+  padding:16px 20px; border-bottom:1px dashed rgba(143,199,245,.55);
+  display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:2; flex:none;
+  background:rgba(255,255,255,.6); backdrop-filter:blur(10px);
+}
+.modal-head h3 { font-family:"ZCOOL",sans-serif; font-size:20px; color:var(--sky-ink); letter-spacing:1px; }
+.modal-head .x {
+  width:34px; height:34px; border-radius:50%; border:none; cursor:pointer;
+  background:var(--coral-soft); color:var(--coral-deep); display:grid; place-items:center;
+}
+.modal-head .x svg { width:18px; height:18px; }
+.modal-body { padding:20px; overflow:auto; min-height:0; flex:1; }
+.modal-foot { padding:14px 20px; border-top:1px dashed rgba(143,199,245,.55); display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; flex:none; }
+
+/* 详情 */
+.detail { display:grid; grid-template-columns:210px 1fr; gap:20px; }
+.detail .poster { aspect-ratio:3/4.3; border-radius:14px; overflow:hidden; background:linear-gradient(160deg,#fff,#eaf3fb); box-shadow:var(--shadow); }
+.detail .poster img { width:100%; height:100%; object-fit:cover; display:block; }
+.detail .meta h2 { font-size:20px; color:var(--ink); margin-bottom:6px; line-height:1.35; }
+.detail .meta .info { font-size:13px; color:var(--ink-soft); margin-bottom:10px; }
+.detail .tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.tag { font-size:12px; padding:4px 11px; border-radius:999px; background:rgba(143,199,245,.16); color:var(--sky-ink); border:1px solid rgba(143,199,245,.4); }
+.detail .desc { font-size:14px; line-height:1.85; color:var(--ink); }
+.detail .actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+
+/* 表单 */
+.form-field { margin-bottom:15px; }
+.form-field label { display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:6px; }
+.form-field input, .form-field textarea, .form-field select {
+  width:100%; font-family:inherit; font-size:14px; color:var(--ink);
+  padding:11px 14px; border-radius:12px; border:1px solid rgba(143,199,245,.4); background:#fff; outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.form-field textarea { resize:vertical; min-height:88px; line-height:1.6; }
+.form-field input:focus, .form-field textarea:focus { border-color:var(--sky); box-shadow:0 0 0 4px rgba(143,199,245,.2); }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+/* 购买链接编辑行 */
+.buy-row { display:grid; grid-template-columns:90px 1fr 34px; gap:8px; align-items:center; margin-bottom:9px; }
+.buy-row input { margin:0 !important; }
+.buy-row .buy-del {
+  width:34px; height:34px; border-radius:10px; border:1px solid rgba(238,92,127,.35);
+  background:var(--coral-soft); color:var(--coral-deep); cursor:pointer; font-size:18px;
+  display:grid; place-items:center;
+}
+.buy-add {
+  width:100%; padding:9px; border-radius:12px; border:1.5px dashed rgba(143,199,245,.7);
+  background:transparent; color:var(--sky-ink); font-weight:700; font-size:13px; cursor:pointer;
+  transition:background .15s;
+}
+.buy-add:hover { background:rgba(143,199,245,.14); }
+.buy-hint { font-size:11.5px; color:var(--ink-faint); margin:2px 0 9px; line-height:1.5; }
+/* 详情购买按钮 */
+.buy-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.buy-link {
+  display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:999px;
+  background:linear-gradient(135deg, rgba(143,199,245,.28), rgba(255,143,163,.2));
+  border:1px solid rgba(143,199,245,.55); color:var(--sky-ink); font-weight:700; font-size:13px;
+  cursor:pointer; text-decoration:none; transition:transform .15s, box-shadow .15s;
+}
+.buy-link:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(43,90,140,.18); }
+.buy-link svg { width:14px; height:14px; }
+.buy-pick {
+  display:block; width:100%; padding:12px 15px; margin-bottom:9px; text-align:left;
+  border-radius:13px; border:1px solid rgba(143,199,245,.5); cursor:pointer;
+  background:linear-gradient(135deg, rgba(143,199,245,.18), rgba(255,143,163,.12));
+  color:var(--ink); font-weight:700; font-size:14px; transition:transform .14s, box-shadow .14s;
+}
+.buy-pick:hover { transform:translateX(3px); box-shadow:0 3px 10px rgba(43,90,140,.14); }
+.buy-pick-edit { background:transparent; border-style:dashed; color:var(--sky-ink); }
+
+/* 联网搜索 */
+.search-box {
+  margin-bottom:18px; padding:14px; border-radius:16px;
+  background:linear-gradient(135deg, rgba(143,199,245,.16), rgba(255,143,163,.10));
+  border:1px solid rgba(143,199,245,.35);
+}
+.search-box .row { display:flex; gap:8px; }
+.search-box .row input {
+  flex:1; min-width:0; font-family:inherit; font-size:14px; color:var(--ink);
+  padding:11px 14px; border-radius:12px; border:1px solid rgba(143,199,245,.4); background:#fff; outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.search-box .row input:focus { border-color:var(--sky); box-shadow:0 0 0 4px rgba(143,199,245,.2); }
+.search-box .row .btn { flex:none; padding:11px 16px; }
+.search-box .hint { font-size:11.5px; color:var(--ink-faint); margin-top:8px; line-height:1.5; }
+.search-results { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:250px; overflow:auto; }
+.sr-item {
+  display:flex; align-items:center; gap:12px; padding:8px; border-radius:12px;
+  background:#fff; border:1px solid rgba(143,199,245,.3); cursor:pointer; transition:all .15s;
+}
+.sr-item:hover { border-color:var(--sky); box-shadow:0 4px 14px rgba(74,144,217,.15); transform:translateY(-1px); }
+.sr-item:active { transform:scale(.98); }
+.sr-item img { width:40px; height:56px; object-fit:cover; border-radius:6px; flex:none; background:#eef5fc; }
+.sr-item .sr-info { min-width:0; flex:1; }
+.sr-item .sr-name { font-size:14px; font-weight:700; color:var(--ink); line-height:1.3; }
+.sr-item .sr-sub { font-size:11.5px; color:var(--ink-faint); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sr-item .sr-src { flex:none; font-size:10.5px; color:#fff; background:var(--sky-deep); border-radius:999px; padding:2px 8px; }
+.sr-item .sr-src.vndb { background:#b58fd9; }
+.sr-empty, .sr-loading { text-align:center; padding:14px; font-size:13px; color:var(--ink-faint); }
+.sr-loading { color:var(--sky-ink); }
+
+/* 一键翻译 */
+.tr-btn {
+  margin-top:8px; display:inline-flex; align-items:center; gap:6px;
+  font-family:inherit; font-size:12.5px; font-weight:700;
+  color:var(--coral-deep); background:var(--coral-soft); border:1px solid rgba(255,143,163,.45);
+  border-radius:999px; padding:7px 14px; cursor:pointer;
+  transition:transform .15s, background .2s, box-shadow .2s;
+}
+.tr-btn:hover { background:#ffdae3; box-shadow:0 4px 12px rgba(238,92,127,.18); }
+.tr-btn:active { transform:scale(.94); }
+.tr-btn:disabled { opacity:.55; cursor:default; }
+
+.upload-zone {
+  border:2px dashed rgba(143,199,245,.6); border-radius:14px; padding:18px; text-align:center;
+  cursor:pointer; color:var(--ink-soft); background:#f4faff; transition:background .2s;
+}
+.upload-zone:hover { background:#eaf4ff; }
+.upload-zone img { max-height:130px; max-width:100%; border-radius:10px; display:block; margin:0 auto 8px; }
+
+/* 确认弹窗 */
+.confirm-body { text-align:center; padding:10px 6px 4px; }
+.confirm-body .emo { font-size:40px; margin-bottom:12px; }
+.confirm-body p { font-size:15px; line-height:1.7; color:var(--ink); }
+.confirm-foot { justify-content:center; }
+
+/* toast */
+.toast {
+  position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 34px); transform:translateX(-50%) translateY(20px);
+  background:rgba(40,65,90,.92); color:#fff; font-size:14px; padding:12px 22px; border-radius:999px;
+  opacity:0; pointer-events:none; transition:all .25s; z-index:200; box-shadow:0 10px 30px rgba(0,0,0,.25);
+  max-width:86vw; text-align:center;
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ============ 响应式 ============ */
+@media (max-width:640px) {
+  :root { --card-w:118px; }
+  .topbar { gap:8px; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
+  .icon-btn { width:38px; height:38px; }
+  .brand { gap:8px; }
+  .brand-logo { width:40px; height:40px; }
+  .brand-txt p { display:none; }
+  .brand-txt h1 { font-size:18px; }
+  .stats { gap:6px; }
+  .stats .stat-chip:last-child { display:none; }
+  .stat-chip { padding:5px 9px; font-size:11px; }
+  .stat-chip b { font-size:13px; }
+  .detail { grid-template-columns:1fr; }
+  .detail .poster { max-width:170px; }
+  .form-row { grid-template-columns:1fr; }
+  .toolbar { gap:8px; }
+  .btn-add { padding:11px 14px; }
+}
+
+/* ============ 深色模式 ============ */
+[data-theme="dark"] {
+  --sky:#5f9fd8; --sky-deep:#6aa9e8; --sky-ink:#c2d8f2;
+  --coral:#ff8fa3; --coral-deep:#ff7f9b; --coral-soft:rgba(255,143,163,.16);
+  --cream:#121a28; --ink:#e7eef8; --ink-soft:#a8b8cc; --ink-faint:#7c8ea6;
+  --glass:rgba(22,32,50,.62); --glass-strong:rgba(22,32,50,.86);
+  --glass-border:rgba(255,255,255,.12);
+  --shadow:0 10px 30px rgba(0,0,0,.4);
+  --shadow-lift:0 20px 44px rgba(0,0,0,.55);
+}
+[data-theme="dark"] body { background:#0b1220; }
+[data-theme="dark"] .bg { background-color:#0a101a; }
+[data-theme="dark"] .bg-tint {
+  background:
+    linear-gradient(180deg, rgba(8,14,24,.16) 0%, rgba(8,14,24,.5) 55%, rgba(8,14,24,.74) 100%),
+    radial-gradient(120% 55% at 50% 0%, rgba(95,159,216,.18), transparent 70%);
+}
+[data-theme="dark"] .topbar {
+  background:linear-gradient(180deg, rgba(16,26,42,.82), rgba(16,26,42,.55));
+  border-bottom:1px solid rgba(255,255,255,.08);
+  box-shadow:0 4px 24px rgba(0,0,0,.3);
+}
+[data-theme="dark"] .icon-btn { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.12); box-shadow:0 4px 12px rgba(0,0,0,.25); }
+[data-theme="dark"] .brand-logo { background:linear-gradient(150deg,#1c2a45,#16233a); border-color:rgba(255,255,255,.12); box-shadow:0 6px 16px rgba(0,0,0,.3), inset 0 1px 2px rgba(255,255,255,.06); }
+[data-theme="dark"] .stat-chip { box-shadow:0 3px 10px rgba(0,0,0,.25); }
+[data-theme="dark"] .search input { border-color:rgba(255,255,255,.14); box-shadow:0 4px 14px rgba(0,0,0,.25); }
+[data-theme="dark"] .sort { border-color:rgba(255,255,255,.14); box-shadow:0 4px 14px rgba(0,0,0,.25); }
+[data-theme="dark"] .btn-ghost { border-color:rgba(255,255,255,.14); }
+[data-theme="dark"] .btn-soft { border-color:rgba(255,143,163,.35); }
+[data-theme="dark"] .book .cover { background:linear-gradient(160deg,#1c2940,#121a28); border-color:rgba(255,255,255,.08); }
+[data-theme="dark"] .book .cover .noimg { background:linear-gradient(160deg,#2a1f2e,#121a28); }
+[data-theme="dark"] .drawer-mask, [data-theme="dark"] .modal-mask { background:rgba(5,10,18,.55); }
+[data-theme="dark"] .drawer {
+  background:linear-gradient(180deg, rgba(16,26,42,.94), rgba(16,26,42,.88));
+  border-right:1px solid rgba(255,255,255,.1);
+  box-shadow:12px 0 40px rgba(0,0,0,.4);
+}
+[data-theme="dark"] .drawer-head { border-bottom-color:rgba(143,199,245,.22); }
+[data-theme="dark"] .drawer-actions { border-top-color:rgba(143,199,245,.22); }
+[data-theme="dark"] .nav-item .n { background:rgba(143,199,245,.2); }
+[data-theme="dark"] .nav-item.active { background:linear-gradient(135deg, rgba(95,159,216,.26), rgba(255,143,163,.14)); }
+[data-theme="dark"] .modal {
+  background:linear-gradient(180deg, rgba(22,32,50,.96), rgba(22,32,50,.92));
+  border-color:rgba(255,255,255,.12);
+  box-shadow:0 24px 60px rgba(0,0,0,.5);
+}
+[data-theme="dark"] .modal-head { background:rgba(22,32,50,.6); border-bottom-color:rgba(143,199,245,.3); }
+[data-theme="dark"] .modal-foot { border-top-color:rgba(143,199,245,.3); }
+[data-theme="dark"] .form-field input, [data-theme="dark"] .form-field textarea, [data-theme="dark"] .form-field select {
+  background:#1a2436; border-color:rgba(143,199,245,.3); color:var(--ink);
+}
+[data-theme="dark"] .search-box { background:linear-gradient(135deg, rgba(95,159,216,.14), rgba(255,143,163,.08)); border-color:rgba(143,199,245,.25); }
+[data-theme="dark"] .search-box .row input { background:#1a2436; border-color:rgba(143,199,245,.3); color:var(--ink); }
+[data-theme="dark"] .sr-item { background:#1a2436; border-color:rgba(143,199,245,.22); }
+[data-theme="dark"] .sr-item img { background:#121a28; }
+[data-theme="dark"] .upload-zone { background:#161f31; border-color:rgba(143,199,245,.4); }
+[data-theme="dark"] .upload-zone:hover { background:#1a2538; }
+[data-theme="dark"] .detail .poster { background:linear-gradient(160deg,#1c2940,#121a28); }
+
+/* ============ 设置弹窗 ============ */
+.set-group { margin-bottom:22px; }
+.set-group h4 { font-size:15px; color:var(--sky-ink); margin-bottom:13px; letter-spacing:.5px; }
+.set-row { margin-bottom:15px; }
+.set-row > label { display:block; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:8px; }
+.seg { display:flex; gap:6px; background:rgba(143,199,245,.15); padding:4px; border-radius:12px; }
+.seg button {
+  flex:1; border:none; background:transparent; color:var(--ink-soft);
+  font-family:inherit; font-size:13px; font-weight:700; padding:8px 10px; border-radius:9px; cursor:pointer; transition:all .15s;
+}
+.seg button.active { background:#fff; color:var(--sky-deep); box-shadow:0 2px 8px rgba(43,90,140,.22); }
+[data-theme="dark"] .seg { background:rgba(143,199,245,.1); }
+[data-theme="dark"] .seg button.active { background:#24344d; color:#c2d8f2; }
+.bg-preview { width:100%; height:120px; border-radius:14px; background-size:cover; background-position:center; background-color:rgba(143,199,245,.15); border:2px dashed rgba(143,199,245,.5); margin-bottom:9px; }
+.set-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.set-actions .btn { font-size:12.5px; padding:9px 13px; }
+.set-hint { font-size:11.5px; color:var(--ink-faint); line-height:1.6; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"></div>
+<div class="bg-tint" aria-hidden="true"></div>
+
+<!-- 顶部栏 -->
+<header class="topbar">
+  <button class="icon-btn" id="menuBtn" aria-label="打开菜单">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <div class="brand">
+    <div class="brand-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 6h7M9 10h7" opacity=".6"/></svg>
+    </div>
+    <div class="brand-txt">
+      <h1>我的游戏库</h1>
+      <p>把喜欢的 galgame 都收进这间云端书库 ✦</p>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input id="search" type="text" placeholder="搜索游戏名 / 开发商 / 标签…">
+  </div>
+  <select class="sort" id="sort">
+    <option value="default">默认排序</option>
+    <option value="name">按名称</option>
+    <option value="year">按年份</option>
+  </select>
+  <button class="btn btn-add" id="btnAdd">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    添加
+  </button>
+</div>
+
+<!-- 书架 -->
+<main class="shelf">
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>
+  <p>✦ 纯个人记录 · 数据保存在本机 · 不涉及任何商业与传播 ✦</p>
+  <p>封面与简介来自公开游戏资料库，仅供个人收藏整理使用。</p>
+  <p><a id="btnReset">恢复初始数据</a></p>
+</footer>
+
+<!-- 侧边抽屉 -->
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="brand-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 6h7M9 10h7" opacity=".6"/></svg>
+    </div>
+    <div>
+      <h2>我的游戏库</h2>
+      <p>My Game Library ✦</p>
+    </div>
+  </div>
+  <nav class="drawer-nav" id="drawerNav"></nav>
+  <div class="drawer-actions">
+    <button class="btn btn-add" id="btnAdd2">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      添加游戏
+    </button>
+    <button class="btn btn-soft" id="btnReset2">恢复初始数据</button>
+    <button class="btn btn-ghost" id="btnSettings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+      设置
+    </button>
+  </div>
+  <div class="drawer-foot">数据仅保存在本机设备，安心收藏 ✦</div>
+</aside>
+
+<!-- 详情弹窗 -->
+<div class="modal-mask" id="detailMask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>游戏详情</h3>
+      <button class="x" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body"><div class="detail" id="detailBody"></div></div>
+  </div>
+</div>
+
+<!-- 添加/编辑弹窗 -->
+<div class="modal-mask" id="editMask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="editTitle">添加游戏</h3>
+      <button class="x" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="search-box">
+        <div class="row">
+          <input id="sGameName" type="text" placeholder="输入游戏名，联网搜封面和介绍…">
+          <button class="btn btn-add" id="btnSearch">🔍 搜索</button>
+        </div>
+        <div class="hint">优先中文名（Steam）→ VNDB 兜底，点选结果自动填入下方表单</div>
+        <div class="search-results" id="searchResults"></div>
+      </div>
+      <div class="form-field"><label>游戏名称 *</label><input id="fName" type="text" placeholder="例如：千恋＊万花"></div>
+      <div class="form-row">
+        <div class="form-field"><label>开发商</label><input id="fDev" type="text" placeholder="例如：柚子社"></div>
+        <div class="form-field"><label>发行年份</label><input id="fYear" type="text" placeholder="例如：2016"></div>
+      </div>
+      <div class="form-field"><label>简介</label><textarea id="fIntro" placeholder="写一段简短介绍…"></textarea><button class="tr-btn" id="btnTranslate" type="button">🌐 翻译成中文</button></div>
+      <div class="form-field"><label>标签（用空格或逗号分隔）</label><input id="fTags" type="text" placeholder="例如：恋爱 和风 柚子社"></div>
+      <div class="form-field">
+        <label>封面图</label>
+        <div class="upload-zone" id="uploadZone">
+          <img id="uploadPreview" style="display:none" alt="">
+          <div id="uploadHint">点击上传图片（可选，不传则用默认占位图）</div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+      <div class="form-field"><label>放入板块</label>
+        <select id="fShelf">
+          <option value="played">已玩</option>
+          <option value="unplayed">未玩</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-add" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal-mask" id="confirmMask">
+  <div class="modal" style="width:min(400px,100%)">
+    <div class="modal-body">
+      <div class="confirm-body">
+        <div class="emo">🌙</div>
+        <p id="confirmText">确定要执行这个操作吗？</p>
+      </div>
+    </div>
+    <div class="modal-foot confirm-foot">
+      <button class="btn btn-ghost" id="confirmNo">取消</button>
+      <button class="btn btn-add" id="confirmYes">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 购买平台选择弹窗 -->
+<div class="modal-mask" id="buyPickerMask">
+  <div class="modal" style="width:min(400px,100%)">
+    <div class="modal-head">
+      <h3>🛒 前往购买</h3>
+      <button class="x" data-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body" id="buyPickerBody"></div>
+  </div>
+</div>
+
+<!-- 配置购买链接弹窗 -->
+<div class="modal-mask" id="buyCfgMask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>✎ 配置购买链接</h3>
+      <button class="x" data-close aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="buy-hint">填写该游戏的购买地址，可添加多个平台（Steam / 官网 / DLsite 等）。网址需以 https:// 开头。留空并保存则恢复为自动搜索。</div>
+      <div id="buyCfgRows"></div>
+      <button class="buy-add" id="btnAddBuyLink">+ 添加一条链接</button>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-add" id="btnSaveBuyLinks">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask" id="settingsMask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>设置</h3>
+      <button class="x" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="set-group">
+        <h4>🎨 外观</h4>
+        <div class="set-row">
+          <label>主题模式</label>
+          <div class="seg" id="themeSeg">
+            <button data-theme-opt="light" type="button">☀️ 浅色</button>
+            <button data-theme-opt="dark" type="button">🌙 深色</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <label>界面背景图</label>
+          <div class="bg-preview" id="bgPreview"></div>
+          <div class="set-actions">
+            <button class="btn btn-ghost" id="btnChangeBg" type="button">🖼 更换背景</button>
+            <button class="btn btn-ghost" id="btnResetBg" type="button">↩ 恢复默认</button>
+          </div>
+        </div>
+      </div>
+      <div class="set-group">
+        <h4>🌐 翻译服务（用于简介一键翻译）</h4>
+        <div class="form-field"><label>服务商</label>
+          <select id="sProvider">
+            <option value="zhipu">智谱 AI</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="qwen">通义千问</option>
+            <option value="kimi">Kimi (Moonshot)</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">自定义</option>
+          </select>
+        </div>
+        <div class="form-field"><label>接口地址 Base URL</label><input id="sBaseUrl" type="text" placeholder="例如 https://open.bigmodel.cn/api/paas/v4"></div>
+        <div class="form-field"><label>API Key</label><input id="sApiKey" type="password" placeholder="粘贴你的 API Key"></div>
+        <div class="form-field"><label>模型名称</label><input id="sModel" type="text" placeholder="例如 glm-4-flash"></div>
+        <div class="set-hint">Key 只保存在本机，不会上传到任何服务器。切换服务商会自动填入对应的默认地址和模型，可直接改。</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-add" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="bgFileInput" accept="image/*" hidden>
+
+<div class="toast" id="toast"></div>
+
+<script src="games.js"></script>
+<script>
+(function(){
+  "use strict";
+  var LS_KEY = "myGameLibrary.v1";
+  var PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf3fb"/><stop offset="1" stop-color="#ffe3ea"/></linearGradient></defs><rect width="300" height="420" fill="url(#g)"/><g fill="none" stroke="#4a90d9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="M70 90h160v220H70z"/><path d="M120 130h60M120 160h60M120 190h40"/></g><text x="150" y="350" font-size="24" text-anchor="middle" fill="#4a90d9" font-family="sans-serif" font-weight="bold">未设置封面</text></svg>'
+  );
+
+  // ---------- 状态 ----------
+  function defaultState() {
+    return {
+      played: (window.GAMES_DATA.played || []).map(function(g){ return Object.assign({}, g); }),
+      unplayed: (window.GAMES_DATA.unplayed || []).map(function(g){ return Object.assign({}, g); })
+    };
+  }
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && Array.isArray(s.played) && Array.isArray(s.unplayed)) return s;
+      }
+    } catch(e) {}
+    return defaultState();
+  }
+  var state = loadState();
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+    catch(e) { toast("保存失败：本地存储空间不足"); }
+  }
+
+  // ---------- 设置 ----------
+  var SETTINGS_KEY = "myGameLibrary.settings.v1";
+  var PROVIDERS = {
+    zhipu:   { baseUrl:"https://open.bigmodel.cn/api/paas/v4", model:"glm-4-flash" },
+    deepseek:{ baseUrl:"https://api.deepseek.com/v1", model:"deepseek-chat" },
+    qwen:    { baseUrl:"https://dashscope.aliyuncs.com/compatible-mode/v1", model:"qwen-turbo" },
+    kimi:    { baseUrl:"https://api.moonshot.cn/v1", model:"moonshot-v1-8k" },
+    openai:  { baseUrl:"https://api.openai.com/v1", model:"gpt-4o-mini" },
+    custom:  { baseUrl:"", model:"" }
+  };
+  function defaultSettings() {
+    return {
+      theme: "light",
+      bg: "",
+      provider: "zhipu",
+      baseUrl: PROVIDERS.zhipu.baseUrl,
+      apiKey: "",
+      model: PROVIDERS.zhipu.model
+    };
+  }
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && typeof s === "object") return Object.assign(defaultSettings(), s);
+      }
+    } catch(e) {}
+    return defaultSettings();
+  }
+  var settings = loadSettings();
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+    catch(e) { toast("保存设置失败：本地存储空间不足"); }
+  }
+  function applySettings() {
+    document.documentElement.setAttribute("data-theme", settings.theme === "dark" ? "dark" : "light");
+    var bgEl = document.querySelector(".bg");
+    if (bgEl) bgEl.style.backgroundImage = settings.bg ? 'url("'+settings.bg+'")' : "";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", settings.theme === "dark" ? "#0b1220" : "#8fc7f5");
+  }
+
+  // ---------- 视图状态 ----------
+  var curTab = "all", query = "", sortBy = "default";
+  var editingId = null, editingImage = null, editingCoverUrl = null;
+  var editingSteamAppid = null;
+  var confirmCb = null;
+
+  function $(s){ return document.querySelector(s); }
+  var grid = $("#grid"), drawerNav = $("#drawerNav"), statsEl = $("#stats");
+
+  function allGames() {
+    return state.played.map(function(g){ return Object.assign({}, g, {status:"played"}); })
+      .concat(state.unplayed.map(function(g){ return Object.assign({}, g, {status:"unplayed"}); }));
+  }
+  function coverOf(g){ return g.customCover || g.cover || PLACEHOLDER; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  function filtered() {
+    var list = allGames();
+    if (curTab === "played") list = list.filter(function(g){ return g.status === "played"; });
+    else if (curTab === "unplayed") list = list.filter(function(g){ return g.status === "unplayed"; });
+    else if (curTab === "fav") list = list.filter(function(g){ return g.fav; });
+    if (query) {
+      var q = query.toLowerCase();
+      list = list.filter(function(g){
+        var hay = (g.name + " " + (g.dev||"") + " " + (g.tags||[]).join(" ") + " " + (g.intro||"")).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    if (sortBy === "name") list.sort(function(x,y){ return x.name.localeCompare(y.name, "zh"); });
+    else if (sortBy === "year") list.sort(function(x,y){ return String(y.year||"0").localeCompare(String(x.year||"0")); });
+    return list;
+  }
+
+  var ICONS = {
+    all:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    played:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+    unplayed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>',
+    fav:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>'
+  };
+
+  function renderTabs() {
+    var favCount = allGames().filter(function(g){ return g.fav; }).length;
+    var tabs = [
+      {key:"all", label:"全部", n: state.played.length + state.unplayed.length, icon:ICONS.all},
+      {key:"played", label:"已玩", n: state.played.length, icon:ICONS.played},
+      {key:"unplayed", label:"未玩", n: state.unplayed.length, icon:ICONS.unplayed},
+      {key:"fav", label:"收藏", n: favCount, icon:ICONS.fav}
+    ];
+    drawerNav.innerHTML = tabs.map(function(t){
+      return '<button class="nav-item '+(curTab===t.key?'active':'')+'" data-tab="'+t.key+'">'+t.icon+'<span>'+t.label+'</span><span class="n">'+t.n+'</span></button>';
+    }).join("");
+    statsEl.innerHTML =
+      '<div class="stat-chip">已玩 <b>'+state.played.length+'</b></div>' +
+      '<div class="stat-chip">未玩 <b>'+state.unplayed.length+'</b></div>' +
+      '<div class="stat-chip">收藏 <b>'+favCount+'</b></div>';
+  }
+
+  function heartIcon(fav) {
+    var fill = fav ? '#ff5c7a' : 'none';
+    var stroke = fav ? '#ff5c7a' : 'currentColor';
+    return '<svg viewBox="0 0 24 24" fill="'+fill+'" stroke="'+stroke+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+  }
+  function cartIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h8.3a2 2 0 0 0 2-1.6L21 7H6"/></svg>';
+  }
+
+  // ---------- 购买链接 ----------
+  // 结构: { [gameId]: [ {name, url}, ... ] }  独立存储，不污染游戏数据
+  var BUY_KEY = "myGameLibrary.buy.v1";
+  var buyMap = {};
+  function loadBuyMap() {
+    try {
+      var raw = localStorage.getItem(BUY_KEY);
+      if (raw) { var o = JSON.parse(raw); if (o && typeof o === "object") return o; }
+    } catch(e) {}
+    return {};
+  }
+  function saveBuyMap() {
+    try { localStorage.setItem(BUY_KEY, JSON.stringify(buyMap)); }
+    catch(e) { toast("保存购买链接失败：空间不足"); }
+  }
+  function linksOf(id) { var a = buyMap[id]; return Array.isArray(a) ? a : []; }
+
+  // 打开外部购买页：App 走系统浏览器，网页版走新标签页
+  function openExternal(url) {
+    if (!url || !/^https?:\/\//i.test(url)) { toast("链接无效，请以 http(s):// 开头"); return; }
+    if (hasBridge && window.AndroidBridge.openUrl) {
+      try { window.AndroidBridge.openUrl(url); return; } catch(e) {}
+    }
+    try { window.open(url, "_blank"); }
+    catch(e) { location.href = url; }
+  }
+
+  // 点击卡片🛒：按配置的链接数量决定直开还是列表选择
+  function openBuy(id) {
+    var g = findGame(id); if (!g) return;
+    var links = linksOf(id);
+    if (links.length === 1) { openExternal(links[0].url); return; }
+    if (links.length > 1) { showBuyPicker(id, links, g.name); return; }
+    // 没有配置链接：自动按游戏名去商店搜索，同时给配置入口
+    showBuyPicker(id, defaultBuyLinks(g.name), g.name);
+  }
+
+  // 默认兜底链接（Steam / VNDB / Google 搜索）
+  function defaultBuyLinks(name) {
+    var q = encodeURIComponent(name || "");
+    return [
+      { name: "Steam 搜索", url: "https://store.steampowered.com/search/?term=" + q },
+      { name: "VNDB 搜索", url: "https://vndb.org/v/all?q=" + q + ";fil=type-1" },
+      { name: "Google 搜索", url: "https://www.google.com/search?q=" + q + "%20game%20buy" }
+    ];
+  }
+
+  // 购买链接选择弹窗（复用 confirmMask 之外，单独一个）
+  function showBuyPicker(id, links, name) {
+    var html = '<div style="font-size:13px;color:var(--ink-soft);margin-bottom:12px">「'+esc(name)+'」— 选择购买平台</div>';
+    html += links.map(function(l, i){
+      return '<button class="buy-pick" data-bi="'+i+'">'+esc(l.name||"打开链接")+'</button>';
+    }).join("");
+    html += '<button class="buy-pick buy-pick-edit" data-bi="cfg">✎ 配置购买链接</button>';
+    var box = $("#buyPickerBody");
+    box.innerHTML = html;
+    box.dataset.id = id;
+    box._links = links;
+    $("#buyPickerMask").classList.add("show");
+  }
+  $("#buyPickerBody").addEventListener("click", function(e){
+    var b = e.target.closest("[data-bi]"); if (!b) return;
+    var id = $("#buyPickerBody").dataset.id;
+    var links = $("#buyPickerBody")._links || [];
+    var bi = b.dataset.bi;
+    closeModal("#buyPickerMask");
+    if (bi === "cfg") { openBuyConfig(id); return; }
+    var l = links[+bi]; if (l) openExternal(l.url);
+  });
+
+  // 配置弹窗：动态增删链接行
+  function buyRowHtml(name, url) {
+    return '<div class="buy-row">' +
+      '<input class="br-name" type="text" placeholder="平台名" value="'+esc(name||"")+'">' +
+      '<input class="br-url" type="text" placeholder="https://store.steampowered.com/..." value="'+esc(url||"")+'">' +
+      '<button type="button" class="buy-del" title="删除">×</button>' +
+    '</div>';
+  }
+  function openBuyConfig(id) {
+    var g = findGame(id); if (!g) return;
+    var links = linksOf(id);
+    var rows = links.length ? links : [{name:"", url:""}];
+    $("#buyCfgRows").innerHTML = rows.map(function(l){ return buyRowHtml(l.name, l.url); }).join("");
+    $("#buyCfgMask").dataset.id = id;
+    $("#buyCfgMask").classList.add("show");
+  }
+  $("#btnAddBuyLink").addEventListener("click", function(){
+    $("#buyCfgRows").insertAdjacentHTML("beforeend", buyRowHtml("", ""));
+  });
+  $("#buyCfgRows").addEventListener("click", function(e){
+    var d = e.target.closest(".buy-del"); if (!d) return;
+    var row = d.closest(".buy-row"); if (row) row.remove();
+  });
+  $("#btnSaveBuyLinks").addEventListener("click", function(){
+    var id = $("#buyCfgMask").dataset.id;
+    var out = [];
+    $("#buyCfgRows").querySelectorAll(".buy-row").forEach(function(row){
+      var name = row.querySelector(".br-name").value.trim();
+      var url = row.querySelector(".br-url").value.trim();
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) { toast("「"+(name||url)+"」链接需以 http(s):// 开头"); return; }
+      out.push({ name: name || platformNameFromUrl(url), url: url });
+    });
+    if (out.length) buyMap[id] = out; else delete buyMap[id];
+    saveBuyMap();
+    closeModal("#buyCfgMask");
+    render();
+    toast(out.length ? "购买链接已保存 ✦" : "已清除购买链接，将自动搜索");
+  });
+  function platformNameFromUrl(url) {
+    if (/steampowered|steamcommunity/i.test(url)) return "Steam";
+    if (/vndb\.org/i.test(url)) return "VNDB";
+    if (/dlsite/i.test(url)) return "DLsite";
+    if (/google\.com/i.test(url)) return "Google";
+    return "购买链接";
+  }
+
+  function render() {
+    renderTabs();
+    var list = filtered();
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty"><div class="big">🕮</div><p>这里还没有游戏哦～<br>点右上角「添加」放一本进来吧</p></div>';
+      return;
+    }
+    grid.innerHTML = list.map(function(g){
+      var isPlayed = g.status === "played";
+      return '<div class="book" data-id="'+g.id+'" data-status="'+g.status+'">' +
+        '<div class="spine"></div>' +
+        '<div class="cover"><img src="'+coverOf(g)+'" alt="'+esc(g.name)+'" onerror="this.onerror=null;this.parentNode.innerHTML=\'<div class=&quot;noimg&quot;><svg viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#4a90d9&quot; stroke-width=&quot;1.5&quot;><path d=&quot;M4 19.5A2.5 2.5 0 0 1 6.5 17H20&quot;/><path d=&quot;M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z&quot;/></svg></div>\'"></div>' +
+        '<button class="fav-btn'+(g.fav?' on':'')+'" data-act="fav" aria-label="收藏">'+heartIcon(!!g.fav)+'</button>' +
+        '<button class="buy-btn" data-act="buy" aria-label="购买" title="前往购买">'+cartIcon()+'</button>' +
+        '<div class="shade"></div>' +
+        '<div class="title">'+esc(g.name)+'</div>' +
+        '<div class="quick">' +
+          '<button data-act="img" title="上传封面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>' +
+          '<button data-act="move" title="'+(isPlayed?'移到未玩':'移到已玩')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+          '<button data-act="del" class="danger" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  // ---------- 查找 ----------
+  function findGame(id){ return state.played.filter(function(g){return g.id===id;})[0] || state.unplayed.filter(function(g){return g.id===id;})[0]; }
+  function statusOf(id){ return state.played.some(function(g){return g.id===id;}) ? "played" : "unplayed"; }
+
+  // ---------- 操作 ----------
+  function toggleFav(id) {
+    var g = findGame(id); if (!g) return;
+    g.fav = !g.fav; save(); render();
+    toast(g.fav ? "已加入收藏" : "已取消收藏");
+  }
+  function moveGame(id) {
+    var g = findGame(id); if (!g) return;
+    if (statusOf(id) === "played") {
+      state.played = state.played.filter(function(x){ return x.id !== id; });
+      var ng = Object.assign({}, g); delete ng.status;
+      state.unplayed.push(ng);
+      toast("「"+g.name+"」已移回未玩");
+    } else {
+      state.unplayed = state.unplayed.filter(function(x){ return x.id !== id; });
+      var ng2 = Object.assign({}, g); delete ng2.status;
+      state.played.push(ng2);
+      toast("「"+g.name+"」已移到已玩 ✦");
+    }
+    save(); render();
+  }
+  function delGame(id) {
+    var g = findGame(id); if (!g) return;
+    showConfirm("确定要删除「"+g.name+"」吗？删除后不可恢复。", function(){
+      if (statusOf(id) === "played") state.played = state.played.filter(function(x){ return x.id !== id; });
+      else state.unplayed = state.unplayed.filter(function(x){ return x.id !== id; });
+      save(); render(); toast("已删除");
+    });
+  }
+  function pickImage(g, cb) {
+    var inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = function(){
+      var f = inp.files[0]; if (!f) return;
+      processImage(f, function(dataUrl){
+        g.customCover = dataUrl; save(); render();
+        if (cb) cb();
+        toast("封面已更新 ✦");
+      });
+    };
+    inp.click();
+  }
+
+  // ---------- 图片压缩 ----------
+  function processImage(file, cb, maxW) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      var limit = maxW || 640;
+      var scale = Math.min(1, limit / img.width);
+      var w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+      var canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      cb(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); toast("图片读取失败"); };
+    img.src = url;
+  }
+
+  // ---------- 详情弹窗 ----------
+  function openDetail(id) {
+    var g = findGame(id); if (!g) return;
+    var isPlayed = statusOf(id) === "played";
+    $("#detailBody").innerHTML =
+      '<div class="poster"><img src="'+coverOf(g)+'" alt="'+esc(g.name)+'" onerror="this.src=\''+PLACEHOLDER+'\'"></div>' +
+      '<div class="meta">' +
+        '<h2>'+esc(g.name)+'</h2>' +
+        '<div class="info">'+esc(g.dev||"未知开发商")+' · '+esc(g.year||"未知年份")+(g.fav ? ' · ❤ 已收藏' : '')+'</div>' +
+        '<div class="tags">'+(g.tags||[]).map(function(t){ return '<span class="tag">'+esc(t)+'</span>'; }).join("")+'</div>' +
+        '<div class="desc">'+esc(g.intro||"（暂无介绍）")+'</div>' +
+        '<button class="tr-btn" data-dact="translate">🌐 翻译成中文</button>' +
+        '<div class="buy-links">' +
+          (function(){
+            var ls = linksOf(id);
+            if (!ls.length) ls = defaultBuyLinks(g.name);
+            var h = ls.map(function(l,i){ return '<button class="buy-link" data-dact="buy" data-bi="'+i+'">'+cartIcon()+esc(l.name||"购买链接")+'</button>'; }).join("");
+            h += '<button class="buy-link" data-dact="buycfg">✎ 配置</button>';
+            return h;
+          })() +
+        '</div>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<button class="btn btn-add" data-dact="fav">'+(g.fav ? '❤ 取消收藏' : '❤ 收藏')+'</button>' +
+        '<button class="btn btn-ghost" data-dact="img">🖼 更换封面</button>' +
+        '<button class="btn btn-ghost" data-dact="edit">✎ 编辑</button>' +
+        '<button class="btn btn-ghost" data-dact="move">'+(isPlayed ? '↩ 移到未玩' : '➜ 移到已玩')+'</button>' +
+        '<button class="btn btn-ghost" data-dact="del" style="color:#e0556a">✕ 删除</button>' +
+      '</div>';
+    $("#detailMask").classList.add("show");
+    $("#detailBody").dataset.id = id;
+  }
+  $("#detailBody").addEventListener("click", function(e){
+    var btn = e.target.closest("[data-dact]"); if (!btn) return;
+    var id = $("#detailBody").dataset.id;
+    var act = btn.dataset.dact;
+    if (act === "translate") { translateDetailIntro(id); return; }
+    if (act === "buy") {
+      var ls = linksOf(id); if (!ls.length) ls = defaultBuyLinks(findGame(id).name);
+      var l = ls[+btn.dataset.bi]; if (l) openExternal(l.url);
+      return;
+    }
+    if (act === "buycfg") { closeModal("#detailMask"); openBuyConfig(id); return; }
+    closeModal("#detailMask");
+    if (act === "fav") toggleFav(id);
+    else if (act === "img") { var g = findGame(id); if (g) pickImage(g); }
+    else if (act === "edit") openEdit(id);
+    else if (act === "move") moveGame(id);
+    else if (act === "del") delGame(id);
+  });
+
+  // ---------- 添加/编辑 ----------
+  function openAdd() {
+    editingId = null; editingImage = null; editingCoverUrl = null; editingSteamAppid = null;
+    $("#editTitle").textContent = "添加游戏";
+    $("#fName").value = ""; $("#fDev").value = ""; $("#fYear").value = "";
+    $("#fIntro").value = ""; $("#fTags").value = "";
+    $("#uploadPreview").style.display = "none"; $("#uploadHint").style.display = "block";
+    $("#uploadPreview").src = "";
+    $("#fShelf").value = "unplayed";
+    resetSearchBox();
+    $("#editMask").classList.add("show");
+  }
+  function openEdit(id) {
+    var g = findGame(id); if (!g) return;
+    editingId = id;
+    editingCoverUrl = null;
+    editingSteamAppid = null;
+    resetSearchBox();
+    $("#editTitle").textContent = "编辑游戏";
+    $("#fName").value = g.name || ""; $("#fDev").value = g.dev || ""; $("#fYear").value = g.year || "";
+    $("#fIntro").value = g.intro || ""; $("#fTags").value = (g.tags||[]).join(" ");
+    if (g.customCover) { $("#uploadPreview").src = g.customCover; $("#uploadPreview").style.display = "block"; $("#uploadHint").style.display = "none"; editingImage = g.customCover; }
+    else { $("#uploadPreview").style.display = "none"; $("#uploadHint").style.display = "block"; editingImage = null; }
+    $("#fShelf").value = statusOf(id);
+    $("#editMask").classList.add("show");
+  }
+  // ---------- 联网搜索 ----------
+  var hasBridge = (typeof window.AndroidBridge !== "undefined") && window.AndroidBridge;
+  var searchCbSeq = 0, searchCbs = {};
+
+  window.__nativeCb = function(cbId, jsonStr) {
+    var cb = searchCbs[cbId];
+    if (!cb) return;
+    delete searchCbs[cbId];
+    try { cb(jsonStr ? JSON.parse(jsonStr) : null); }
+    catch(e) { cb(null); }
+  };
+
+  function resetSearchBox() {
+    $("#sGameName").value = "";
+    $("#searchResults").innerHTML = "";
+    $("#btnSearch").disabled = false;
+  }
+  function searchLoading(on, text) {
+    $("#btnSearch").disabled = on;
+    $("#searchResults").innerHTML = on
+      ? '<div class="sr-loading">' + (text || "正在搜索…") + '</div>'
+      : "";
+  }
+  function searchEmpty() {
+    $("#searchResults").innerHTML = '<div class="sr-empty">没找到呀，换个名字试试（或直接手动填写下方表单）</div>';
+  }
+
+  function doSearch() {
+    var kw = $("#sGameName").value.trim();
+    if (!kw) { toast("先输入游戏名"); return; }
+    searchLoading(true);
+    if (hasBridge) {
+      var cbId = "s" + (++searchCbSeq);
+      searchCbs[cbId] = function(res) {
+        if (!res || !res.items || !res.items.length) { searchEmpty(); return; }
+        renderSearchResults(res);
+      };
+      try { window.AndroidBridge.searchGame(kw, cbId); }
+      catch(e) { searchLoading(false); searchEmpty(); }
+    } else {
+      vndbSearch(kw, function(res) {
+        if (!res || !res.items || !res.items.length) { searchEmpty(); return; }
+        renderSearchResults(res);
+      });
+    }
+  }
+
+  function vndbSearch(kw, cb) {
+    fetch("https://api.vndb.org/kana/vn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filters:["search","=",kw], fields:"title,alttitle,image.url,description,released,developers.name", results:6 })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      var items = (j.results || []).map(function(v){
+        var cn = extractCn(v.alttitle || "");
+        return {
+          type: "vndb", vndbId: v.id,
+          name: cn || v.title, title: v.title,
+          year: extractYear(v.released), intro: cleanDesc(v.description),
+          dev: (v.developers && v.developers[0]) ? v.developers[0].name : "",
+          cover: (v.image && v.image.url) ? v.image.url : ""
+        };
+      });
+      cb({ source:"vndb", items: items });
+    }).catch(function(){ cb(null); });
+  }
+
+  function renderSearchResults(res) {
+    if (!res.items || !res.items.length) { searchEmpty(); return; }
+    $("#searchResults").innerHTML = res.items.map(function(it){
+      var src = (it.type === "vndb") ? it.cover : it.thumb;
+      var sub = it.dev || (it.type === "steam" ? "Steam 商店" : "VNDB");
+      var srcTag = it.type === "vndb" ? "VNDB" : "Steam";
+      return '<div class="sr-item" data-idx="' + res.items.indexOf(it) + '">' +
+        (src ? '<img src="' + esc(src) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<img alt="" style="visibility:hidden">') +
+        '<div class="sr-info"><div class="sr-name">' + esc(it.name) + '</div><div class="sr-sub">' + esc(sub) + '</div></div>' +
+        '<span class="sr-src ' + (it.type === "vndb" ? "vndb" : "") + '">' + srcTag + '</span>' +
+        '</div>';
+    }).join("");
+    $("#searchResults").querySelectorAll(".sr-item").forEach(function(node){
+      node.addEventListener("click", function(){
+        fillFromSearch(res.items[+node.dataset.idx]);
+      });
+    });
+  }
+
+  function fillFromSearch(it) {
+    searchLoading(true, "正在获取详情…");
+    $("#fName").value = it.name || "";
+    $("#fDev").value = it.dev || "";
+    $("#fYear").value = it.year || "";
+    if (it.intro) $("#fIntro").value = it.intro;
+
+    if (it.type === "steam") {
+      editingSteamAppid = it.appid || null;  // 记录以便保存时生成 Steam 直达购买链接
+      if (!hasBridge) { searchLoading(false); toast("已填入基本信息"); return; }
+      var cbId = "s" + (++searchCbSeq);
+      searchCbs[cbId] = function(res) {
+        searchLoading(false);
+        if (res) {
+          if (res.name) $("#fName").value = res.name;
+          if (res.dev) $("#fDev").value = res.dev;
+          if (res.year) $("#fYear").value = res.year;
+          if (res.intro) $("#fIntro").value = res.intro;
+          if (res.cover) setCoverData(res.cover);
+        }
+        toast("已填入，可修改后保存 ✦");
+      };
+      try { window.AndroidBridge.getDetail(it.appid, cbId); }
+      catch(e) { searchLoading(false); toast("获取详情失败，可手动补全"); }
+    } else {
+      if (it.cover) {
+        if (hasBridge) {
+          var cbId2 = "s" + (++searchCbSeq);
+          searchCbs[cbId2] = function(b64) {
+            searchLoading(false);
+            if (b64 && b64.indexOf("data:image") === 0) setCoverData(b64);
+            else setCoverUrl(it.cover);
+            toast("已填入，可修改后保存 ✦");
+          };
+          try { window.AndroidBridge.downloadImage(it.cover, cbId2); }
+          catch(e) { searchLoading(false); setCoverUrl(it.cover); toast("已填入，可修改后保存 ✦"); }
+        } else {
+          searchLoading(false);
+          setCoverUrl(it.cover);
+          toast("已填入，可修改后保存 ✦");
+        }
+      } else {
+        searchLoading(false);
+        toast("已填入，可修改后保存 ✦");
+      }
+    }
+  }
+
+  function setCoverData(b64) {
+    editingImage = b64; editingCoverUrl = null;
+    $("#uploadPreview").src = b64; $("#uploadPreview").style.display = "block";
+    $("#uploadHint").style.display = "none";
+  }
+  function setCoverUrl(url) {
+    editingCoverUrl = url; editingImage = null;
+    $("#uploadPreview").src = url; $("#uploadPreview").style.display = "block";
+    $("#uploadHint").style.display = "none";
+  }
+
+  function extractCn(s) {
+    var m = String(s || "").match(/[\u4e00-\u9fff＊☆・·]{2,}/);
+    return m ? m[0] : "";
+  }
+  function extractYear(s) {
+    var m = String(s || "").match(/(\d{4})/);
+    return m ? m[1] : "";
+  }
+  function cleanDesc(s) {
+    return String(s || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+  }
+
+  // ---------- 一键翻译 ----------
+  function translateText(text, onOk, onFail) {
+    text = String(text || "").trim();
+    if (!text) { toast("简介是空的，先搜索或手动填写"); if (onFail) onFail(); return false; }
+    if (/[\u4e00-\u9fff]/.test(text)) { toast("这段简介已经是中文啦"); if (onFail) onFail(); return false; }
+    if (hasBridge) {
+      if (!settings.apiKey) { toast("请先在「设置」里配置翻译 API Key"); if (onFail) onFail(); return false; }
+      var cbId = "t" + (++searchCbSeq);
+      searchCbs[cbId] = function(res) {
+        if (res && res.ok && res.text) onOk(res.text.trim());
+        else { toast((res && res.msg) ? res.msg : "翻译失败，请稍后重试"); if (onFail) onFail(); }
+      };
+      try {
+        window.AndroidBridge.translate(text, JSON.stringify({baseUrl:settings.baseUrl, apiKey:settings.apiKey, model:settings.model}), cbId);
+      }
+      catch(e) { toast("翻译失败，请检查网络"); if (onFail) onFail(); return false; }
+      return true;
+    } else {
+      // 网页版降级：MyMemory（可能被限流）
+      fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text.slice(0, 480)) + "&langpair=en|zh-CN")
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          var t = j && j.responseData && j.responseData.translatedText;
+          var ok = j && j.responseStatus === 200 && j.quotaFinished !== true && t && t.indexOf("MYMEMORY") === -1;
+          if (ok) onOk(t);
+          else { toast("网页版翻译暂不可用，请在 App 内使用"); if (onFail) onFail(); }
+        })
+        .catch(function(){ toast("网页版翻译暂不可用，请在 App 内使用"); if (onFail) onFail(); });
+      return true;
+    }
+  }
+
+  function translateDetailIntro(id) {
+    var g = findGame(id); if (!g) return;
+    var btn = $("#detailBody [data-dact='translate']");
+    var ok = translateText(g.intro, function(cn) {
+      g.intro = cn; save();
+      var desc = $("#detailBody .desc"); if (desc) desc.textContent = cn;
+      if (btn) { btn.disabled = false; btn.textContent = "🌐 翻译成中文"; }
+      toast("已翻译并保存 ✦");
+    }, function() {
+      if (btn) { btn.disabled = false; btn.textContent = "🌐 翻译成中文"; }
+    });
+    if (ok && btn) { btn.disabled = true; btn.textContent = "翻译中…"; }
+  }
+
+  $("#uploadZone").addEventListener("click", function(){ $("#fileInput").click(); });
+  $("#fileInput").addEventListener("change", function(e){
+    var f = e.target.files[0]; if (!f) return;
+    processImage(f, function(dataUrl){
+      editingImage = dataUrl;
+      $("#uploadPreview").src = dataUrl; $("#uploadPreview").style.display = "block";
+      $("#uploadHint").style.display = "none";
+    });
+    e.target.value = "";
+  });
+
+  $("#btnSave").addEventListener("click", function(){
+    var name = $("#fName").value.trim();
+    if (!name) { toast("请填写游戏名称"); return; }
+    var g = {
+      name: name,
+      dev: $("#fDev").value.trim() || "未知开发商",
+      year: $("#fYear").value.trim() || "",
+      intro: $("#fIntro").value.trim() || "（暂无介绍）",
+      tags: $("#fTags").value.split(/[\s,，、]+/).filter(Boolean).slice(0, 5),
+      cover: null
+    };
+    if (editingImage) g.customCover = editingImage;
+    else if (editingCoverUrl) g.cover = editingCoverUrl;
+    var shelf = $("#fShelf").value;
+    if (editingId) {
+      var old = findGame(editingId);
+      if (old) {
+        var merged = Object.assign({}, old, g, {id: editingId, cover: old.cover});
+        if (!editingImage) delete merged.customCover;
+        if (statusOf(editingId) === "played") state.played = state.played.map(function(x){ return x.id === editingId ? merged : x; });
+        else state.unplayed = state.unplayed.map(function(x){ return x.id === editingId ? merged : x; });
+        toast("已保存 ✦");
+      }
+    } else {
+      g.id = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+      if (shelf === "played") state.played.push(g); else state.unplayed.push(g);
+      toast("已添加到" + (shelf === "played" ? "已玩" : "未玩") + " ✦");
+    }
+    // 从 Steam 搜索添加且未手动配链接：自动生成商店直达购买链接
+    if (editingSteamAppid && !linksOf(g.id).length) {
+      buyMap[g.id] = [{ name: "Steam 商店", url: "https://store.steampowered.com/app/" + encodeURIComponent(editingSteamAppid) + "/" }];
+      saveBuyMap();
+    }
+    save(); closeModal("#editMask"); render();
+  });
+
+  // ---------- 确认弹窗 ----------
+  function showConfirm(text, cb) {
+    $("#confirmText").textContent = text;
+    confirmCb = cb;
+    $("#confirmMask").classList.add("show");
+  }
+  $("#confirmYes").addEventListener("click", function(){
+    $("#confirmMask").classList.remove("show");
+    var cb = confirmCb; confirmCb = null;
+    if (cb) cb();
+  });
+  $("#confirmNo").addEventListener("click", function(){
+    $("#confirmMask").classList.remove("show");
+    confirmCb = null;
+  });
+
+  // ---------- 弹窗通用 ----------
+  function closeModal(sel){ $(sel).classList.remove("show"); }
+  function closeAllModals(){ $(".modal-mask.show") && closeModal(".modal-mask.show"); }
+
+  document.querySelectorAll("[data-close]").forEach(function(b){
+    b.addEventListener("click", function(){ var m = b.closest(".modal-mask"); if (m) m.classList.remove("show"); });
+  });
+  document.querySelectorAll(".modal-mask").forEach(function(m){
+    m.addEventListener("click", function(e){ if (e.target === m) m.classList.remove("show"); });
+  });
+
+  // ---------- toast ----------
+  var toastTimer;
+  function toast(msg) {
+    var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 1800);
+  }
+
+  // ---------- 抽屉 ----------
+  function openDrawer(){ $("#drawer").classList.add("show"); $("#drawerMask").classList.add("show"); }
+  function closeDrawer(){ $("#drawer").classList.remove("show"); $("#drawerMask").classList.remove("show"); }
+  $("#menuBtn").addEventListener("click", openDrawer);
+  $("#drawerMask").addEventListener("click", closeDrawer);
+
+  // 左侧边缘滑动打开抽屉
+  (function(){
+    var startX = null, startY = null, tracking = false;
+    document.addEventListener("touchstart", function(e){
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0];
+      if (t.clientX <= 22 && !$("#drawer").classList.contains("show") && !$(".modal-mask.show")) {
+        startX = t.clientX; startY = t.clientY; tracking = true;
+      }
+    }, {passive:true});
+    document.addEventListener("touchmove", function(e){
+      if (!tracking) return;
+      var t = e.touches[0];
+      if (t.clientX - startX > 46 && Math.abs(t.clientY - startY) < 80) {
+        openDrawer(); tracking = false;
+      }
+    }, {passive:true});
+    document.addEventListener("touchend", function(){ tracking = false; }, {passive:true});
+  })();
+
+  // ---------- 事件 ----------
+  drawerNav.addEventListener("click", function(e){
+    var b = e.target.closest("[data-tab]"); if (!b) return;
+    curTab = b.dataset.tab; render(); closeDrawer();
+  });
+  $("#search").addEventListener("input", function(e){ query = e.target.value.trim(); render(); });
+  $("#sort").addEventListener("change", function(e){ sortBy = e.target.value; render(); });
+  $("#btnAdd").addEventListener("click", openAdd);
+  $("#btnAdd2").addEventListener("click", function(){ closeDrawer(); openAdd(); });
+  $("#btnSearch").addEventListener("click", doSearch);
+  $("#sGameName").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+  $("#btnTranslate").addEventListener("click", function(){
+    var btn = this;
+    var ok = translateText($("#fIntro").value, function(cn){
+      $("#fIntro").value = cn;
+      btn.disabled = false; btn.textContent = "🌐 翻译成中文";
+      toast("已翻译 ✦");
+    }, function(){
+      btn.disabled = false; btn.textContent = "🌐 翻译成中文";
+    });
+    if (ok) { btn.disabled = true; btn.textContent = "翻译中…"; }
+  });
+
+  function resetData() {
+    showConfirm("将清空当前所有改动，恢复到初始的 66 已玩 + 14 未玩，确定吗？", function(){
+      state = defaultState(); save(); curTab = "all"; query = ""; sortBy = "default";
+      $("#search").value = ""; $("#sort").value = "default"; render(); toast("已恢复初始数据");
+    });
+  }
+  $("#btnReset").addEventListener("click", resetData);
+  $("#btnReset2").addEventListener("click", function(){ closeDrawer(); resetData(); });
+
+  // ---------- 设置弹窗 ----------
+  function updateThemeSeg() {
+    document.querySelectorAll("#themeSeg button").forEach(function(b){
+      b.classList.toggle("active", b.dataset.themeOpt === settings.theme);
+    });
+  }
+  function updateBgPreview() {
+    var p = $("#bgPreview");
+    p.style.backgroundImage = settings.bg ? 'url("'+settings.bg+'")' : 'url("assets/bg/main.jpg")';
+  }
+  function openSettings() {
+    $("#sProvider").value = settings.provider;
+    $("#sBaseUrl").value = settings.baseUrl;
+    $("#sApiKey").value = settings.apiKey;
+    $("#sModel").value = settings.model;
+    updateThemeSeg();
+    updateBgPreview();
+    $("#settingsMask").classList.add("show");
+  }
+  $("#btnSettings").addEventListener("click", function(){ closeDrawer(); openSettings(); });
+
+  $("#themeSeg").addEventListener("click", function(e){
+    var b = e.target.closest("[data-theme-opt]"); if (!b) return;
+    settings.theme = b.dataset.themeOpt;
+    updateThemeSeg();
+    applySettings();
+  });
+  $("#sProvider").addEventListener("change", function(){
+    var p = PROVIDERS[this.value];
+    if (p && this.value !== "custom") {
+      $("#sBaseUrl").value = p.baseUrl;
+      $("#sModel").value = p.model;
+    }
+  });
+  $("#btnChangeBg").addEventListener("click", function(){ $("#bgFileInput").click(); });
+  $("#bgFileInput").addEventListener("change", function(e){
+    var f = e.target.files[0]; if (!f) return;
+    processImage(f, function(dataUrl){
+      settings.bg = dataUrl;
+      updateBgPreview();
+      applySettings();
+      toast("背景已更新 ✦");
+    }, 1280);
+    e.target.value = "";
+  });
+  $("#btnResetBg").addEventListener("click", function(){
+    settings.bg = "";
+    updateBgPreview();
+    applySettings();
+    toast("已恢复默认背景");
+  });
+  $("#btnSaveSettings").addEventListener("click", function(){
+    settings.provider = $("#sProvider").value;
+    settings.baseUrl = $("#sBaseUrl").value.trim();
+    settings.apiKey = $("#sApiKey").value.trim();
+    settings.model = $("#sModel").value.trim();
+    if (!settings.baseUrl) { toast("请填写接口地址 Base URL"); return; }
+    if (!settings.model) { toast("请填写模型名称"); return; }
+    saveSettings();
+    applySettings();
+    closeModal("#settingsMask");
+    toast("设置已保存 ✦");
+  });
+
+  grid.addEventListener("click", function(e){
+    var book = e.target.closest(".book"); if (!book) return;
+    var id = book.dataset.id;
+    var actBtn = e.target.closest("[data-act]");
+    if (actBtn) {
+      var act = actBtn.dataset.act;
+      if (act === "fav") toggleFav(id);
+      else if (act === "buy") openBuy(id);
+      else if (act === "img") { var g = findGame(id); if (g) pickImage(g); }
+      else if (act === "move") moveGame(id);
+      else if (act === "del") delGame(id);
+    } else {
+      openDetail(id);
+    }
+  });
+
+  // ---------- 返回手势/返回键桥接 ----------
+  window.__onBack = function() {
+    if ($("#confirmMask").classList.contains("show")) { $("#confirmMask").classList.remove("show"); confirmCb = null; return true; }
+    if ($("#editMask").classList.contains("show")) { $("#editMask").classList.remove("show"); return true; }
+    if ($("#detailMask").classList.contains("show")) { $("#detailMask").classList.remove("show"); return true; }
+    if ($("#buyPickerMask").classList.contains("show")) { $("#buyPickerMask").classList.remove("show"); return true; }
+    if ($("#buyCfgMask").classList.contains("show")) { $("#buyCfgMask").classList.remove("show"); return true; }
+    if ($("#settingsMask").classList.contains("show")) { $("#settingsMask").classList.remove("show"); return true; }
+    if ($("#drawer").classList.contains("show")) { closeDrawer(); return true; }
+    return false;
+  };
+  // 键盘 ESC 兼容
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") window.__onBack(); });
+
+  // 初始化
+  buyMap = loadBuyMap();
+  applySettings();
+  render();
+})();
+</script>
+</body>
+</html>
