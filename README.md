@@ -4,6 +4,17 @@
 
 > 所有数据只保存在你自己的设备本地，不上传任何服务器，隐私无忧。
 
+## 📥 直接下载安装（无需构建）
+
+**[⬇️ 点此下载最新版 APK](https://github.com/winenb666/wine/releases/latest/download/MyGameLibrary.apk)**
+
+手机浏览器打开上面的链接即可下载安装，不需要任何构建工具。若提示"禁止安装未知来源"，在系统设置里允许一下即可（最低 Android 7.0）。
+
+- **最新版直链**（更新后链接不变）：`https://github.com/winenb666/wine/releases/latest/download/MyGameLibrary.apk`
+- **历史版本与更新说明**：[Releases 页面](https://github.com/winenb666/wine/releases)
+
+> 提供的是**空库版**：不含任何预置游戏数据，也不含 API Key（翻译需在 App 内自行填写）。放心分享。
+
 ## ✨ 功能
 
 - **书架管理**：已玩 / 未玩 / 收藏 分类，支持搜索与排序
@@ -38,7 +49,7 @@
 直接用浏览器打开 `index.html` 即可（部分联网功能需通过本地 HTTP 服务访问时更稳定）。
 
 ### Android App
-直接安装仓库中或自行构建的 `我的游戏库.apk`，最低支持 Android 7.0（API 24）。
+直接下载 [最新版 APK](https://github.com/winenb666/wine/releases/latest/download/MyGameLibrary.apk) 安装即可，最低支持 Android 7.0（API 24）；也可按 [BUILD.md](BUILD.md) 从源码自行构建。
 
 ## 🔑 关于 API Key
 
