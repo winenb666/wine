@@ -961,7 +961,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   "use strict";
   var LS_KEY = "myGameLibrary.v1";
   var PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf3fb"/><stop offset="1" stop-color="#ffe3ea"/></linearGradient></defs><rect width="300" height="420" fill="url(#g)"/><g fill="none" stroke="#4a90d9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="M70 90h160v220H70z"/><path d="M120 130h60M120 160h60M120 190h40"/></g><text x="150" y="350" font-size="24" text-anchor="middle" fill="#4a90d9" font-family="sans-serif" font-weight="bold">未设置封面</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf3fb"/><stop offset="1" stop-color="#ffe3ea"/></linearGradient></defs><rect width="300" height="420" fill="url(#g)"/><g fill="none" stroke="#4a90d9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="M70 90h160v220H70z"/><path d="M120 130h60M120 160h60M120 190h40"/></g><text x="150" y="350" font-size="24" text-anchor="middle" fill="#4a90d9" font-family="sans-serif" font-weight="bold">未设置封面</text></svg>'
   );
 
   // ==================== 二维码（基于 qrcode-generator 库） ====================
@@ -1942,21 +1942,26 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     loadImg(qrDataUrl(shareDeepLink(st.game)), function(img){ st.qrImg = img; done(); });
 
     // 封面：本地 dataURL 直接加载；远程 URL 走桥接下载成本地 dataURL
-    var src = st.cover;
+    var src = st.cover || PLACEHOLDER;
     function loadCover(s){ loadImg(s, function(img){ st.coverImg = img; done(); }); }
-    if (src && src.indexOf("data:") === 0) {
+    if (src.indexOf("data:") === 0 || !/^https?:\/\//.test(src)) {
+      // 本地 dataURL / 相对路径 / file / content：缩略图能显示，Image 一样能加载
       loadCover(src);
-    } else if (src && /^https?:\/\//.test(src) && hasBridge && window.AndroidBridge.downloadImage) {
+    } else if (hasBridge && window.AndroidBridge.downloadImage) {
+      // 远程封面：先桥接转 dataURL 避免 canvas 跨域污染，失败/超时退回原地址
       var cbId = "s" + (++searchCbSeq);
+      var settled = false;
+      function finish(u){ if(settled) return; settled = true; loadCover(u); }
       searchCbs[cbId] = function(b64){
-        var safe = (b64 && b64.indexOf("data:image") === 0) ? b64 : PLACEHOLDER;
-        if (token === st.prepToken) { st.cover = safe; $("#shareCoverPreview").src = safe; }
-        loadCover(safe);
+        if (b64 && b64.indexOf("data:image") === 0) {
+          if (token === st.prepToken) { st.cover = b64; $("#shareCoverPreview").src = b64; }
+          finish(b64);
+        } else finish(src);
       };
-      try { window.AndroidBridge.downloadImage(src, cbId); }
-      catch(e){ loadCover(PLACEHOLDER); }
+      try { window.AndroidBridge.downloadImage(src, cbId); } catch(e){ finish(src); }
+      setTimeout(function(){ finish(src); }, 1500);
     } else {
-      loadCover(PLACEHOLDER);
+      loadCover(src);
     }
   }
   function renderShots(){
@@ -1981,7 +1986,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   $("#btnShareCover").addEventListener("click", function(){ $("#shareCoverInput").click(); });
   $("#shareCoverInput").addEventListener("change", function(e){
     var f=e.target.files[0]; if(!f)return;
-    processImage(f, function(dataUrl){ shareState.cover=dataUrl; $("#shareCoverPreview").src=dataUrl; prepareShareAssets(); hideConfirm(); toast("封面已临时替换 ✦"); }, 720);
+    processImage(f, function(dataUrl){ shareState.cover=dataUrl; shareState.coverImg=null; $("#shareCoverPreview").src=dataUrl; prepareShareAssets(); hideConfirm(); toast("封面已临时替换 ✦"); }, 720);
     e.target.value="";
   });
   $("#shareShotInput").addEventListener("change", function(e){
@@ -2010,7 +2015,11 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       else{ sw=img.width; sh=sw/r; sx=0; sy=(img.height-sh)/2; }
       ctx.save(); roundRect(ctx,x,y,w,h,10); ctx.clip();
       ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h); ctx.restore();
-    } else { ctx.fillStyle="#dce8f4"; roundRect(ctx,x,y,w,h,10); ctx.fill(); }
+    } else {
+      ctx.fillStyle="#dce8f4"; roundRect(ctx,x,y,w,h,10); ctx.fill();
+      ctx.fillStyle="#8aa6c2"; ctx.font="26px sans-serif"; ctx.textAlign="center";
+      ctx.fillText("未设置封面",x+w/2,y+h/2-14); ctx.textAlign="left";
+    }
   }
   function wrapText(ctx,text,x,y,maxW,lineH,maxLines){
     var chars=String(text).split(""),line="",lines=[];
@@ -2024,47 +2033,42 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     return lines.length;
   }
 
-  // 生成海报 Canvas（三种模板）：素材已预生成则同步绘制，秒出；否则兜底现场加载
-  function buildPoster(cb){
-    var st=shareState, g=st.game, tpl=st.tpl, note=$("#shareNote").value.trim();
-    var W=750,H=1180;
-    var canvas=$("#posterCanvas"); canvas.width=W; canvas.height=H;
-    var ctx=canvas.getContext("2d");
-    function draw(){ drawTemplate(ctx,tpl,g,note,st.coverImg,st.qrImg,W,H); cb(canvas); }
-    if (st.assetsReady && st.coverImg && st.qrImg) { draw(); return; }
-    // 兜底：用户打开弹窗就立刻点生成，素材还没准备好
-    var needCov=!st.coverImg, needQr=!st.qrImg, pending=(needCov?1:0)+(needQr?1:0);
-    if (!pending) { draw(); return; }
-    function tick(){ if (--pending<=0) draw(); }
-    if (needCov) {
-      var src=(st.cover && st.cover.indexOf("data:")===0)?st.cover:PLACEHOLDER;
-      loadImg(src, function(img){ st.coverImg=img; tick(); });
-    }
-    if (needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
-  }
-
-  // 把若干截图按比例铺进卡片空白区（cover 裁剪填充，圆角）
+  // 把截图完整等比铺进卡片空白区（contain，不裁切，居中，带柔和底框）
   function drawShotStrip(ctx, imgs, x, y, w, h){
     var valid=(imgs||[]).filter(function(im){ return im && im.width; });
-    if(!valid.length) return;
-    var n=valid.length, gap=10;
-    var cw=(w-gap*(n-1))/n;
+    if(!valid.length || h<20) return;
+    var n=valid.length, gap=12, pad=10;
+    // 单张时底框按图片比例收紧并居中，避免竖图两侧大片空框
+    var cw, startX=x;
+    if(n===1){
+      cw=Math.min(w, (h-pad*2)*(valid[0].width/valid[0].height)+pad*2);
+      startX=x+(w-cw)/2;
+    } else {
+      cw=(w-gap*(n-1))/n;
+    }
     valid.forEach(function(im,i){
-      var cx=x+i*(cw+gap), cy=y;
+      var cx=startX+i*(cw+gap);
+      ctx.fillStyle="rgba(130,150,180,.16)";
+      roundRect(ctx,cx,y,cw,h,12); ctx.fill();
+      var scale=Math.min((cw-pad*2)/im.width, (h-pad*2)/im.height);
+      var dw=im.width*scale, dh=im.height*scale;
+      var dx=cx+(cw-dw)/2, dy=y+(h-dh)/2;
       ctx.save();
-      roundRect(ctx,cx,cy,cw,h,10); ctx.clip();
-      var ir=im.width/im.height, br=cw/h, sw,sh,sx,sy;
-      if(ir>br){ sh=im.height; sw=sh*br; sx=(im.width-sw)/2; sy=0; }
-      else{ sw=im.width; sh=sw/br; sx=0; sy=(im.height-sh)/2; }
-      ctx.drawImage(im,sx,sy,sw,sh,cx,cy,cw,h);
+      roundRect(ctx,dx,dy,dw,dh,8); ctx.clip();
+      ctx.drawImage(im,dx,dy,dw,dh);
       ctx.restore();
-      ctx.strokeStyle="rgba(255,255,255,.55)"; ctx.lineWidth=2;
-      roundRect(ctx,cx,cy,cw,h,10); ctx.stroke();
+      ctx.strokeStyle="rgba(120,140,170,.55)"; ctx.lineWidth=2;
+      roundRect(ctx,cx,y,cw,h,12); ctx.stroke();
     });
   }
 
   function drawTemplate(ctx,tpl,g,note,coverImg,qrImg,shotImgs,W,H){
     ctx.textBaseline="top";
+    // 有截图时把三种卡片共有的大空位扩成截图带，贴着二维码上沿，完整显示
+    var qrTop=(tpl==="poster")?(H-230):(tpl==="quote")?(H-190):(H-220);
+    var minY=(tpl==="quote")?470:((tpl==="shelf")?728:724);
+    var shotH=(shotImgs&&shotImgs.length)?Math.min(560,qrTop-24-minY):0;
+    var shotY=qrTop-24-shotH;
     if(tpl==="poster"){
       // 深蓝渐变背景
       var bg=ctx.createLinearGradient(0,0,W,H);
@@ -2077,7 +2081,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       if(g.rating>0){ ctx.fillStyle="#ffd166";ctx.font="28px sans-serif";ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,592); }
       ctx.fillStyle="rgba(255,255,255,.92)";ctx.font="24px sans-serif";
       wrapText(ctx,note||g.note||"这款游戏，真心推荐给你。",44,638,W-88,36,2);
-      drawShotStrip(ctx,shotImgs,44,724,W-88,190);
+      drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
       if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-230,180,180,12);ctx.fill();ctx.drawImage(qrImg,52,H-222,164,164); }
       ctx.fillStyle="rgba(255,255,255,.7)";ctx.font="22px sans-serif";
       ctx.fillText("扫码一键加入书库",248,H-180);
@@ -2096,7 +2100,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       if(g.score){ ctx.fillStyle="#ee5c7f";ctx.font="bold 30px sans-serif";ctx.fillText("★ "+g.score,214,254); }
       ctx.fillStyle="#5b6f83";ctx.font="26px sans-serif";
       wrapText(ctx,"“"+(note||g.note||"写在游戏之后，是只属于我的记忆。")+"”",44,326,W-88,42,3);
-      drawShotStrip(ctx,shotImgs,44,470,W-88,210);
+      drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
       if(qrImg){ ctx.drawImage(qrImg,44,H-190,150,150); }
       ctx.fillStyle="#8aa0b5";ctx.font="20px sans-serif";ctx.fillText("扫码加入我的同款书库",210,H-140);
       ctx.fillStyle="#ee5c7f";ctx.font="italic 30px Georgia,serif";ctx.fillText("— wine",W-160,H-120);
@@ -2111,7 +2115,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       if(g.rating>0) ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,608);
       ctx.fillStyle="#cbd5e1";ctx.font="25px sans-serif";
       wrapText(ctx,note||g.note||"这几款，是我反复想起的游戏。",44,652,W-88,36,2);
-      drawShotStrip(ctx,shotImgs,44,728,W-88,190);
+      drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
       if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-220,170,170,12);ctx.fill();ctx.drawImage(qrImg,52,H-212,154,154); }
       ctx.fillStyle="#94a3b8";ctx.font="21px sans-serif";
       ctx.fillText("扫码一键加入书库",236,H-160);
@@ -2128,19 +2132,38 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     });
   }
 
-  // 生成海报 Canvas：素材已预生成则同步绘制，秒出；截图嵌进卡片空白区
+  // 判断图源是否能安全画进 canvas（跨域图会污染导致导出抛错）
+  function safeCover(img){
+    if(!img) return null;
+    try{
+      var c=document.createElement("canvas"); c.width=8; c.height=8;
+      c.getContext("2d").drawImage(img,0,0,8,8);
+      c.toDataURL("image/png");
+      return img;
+    }catch(e){ return null; }
+  }
+
+  // 生成海报：封面用真实地址；有截图时自动加高卡片，把空白区变成截图带
   function buildPoster(cb){
     var st=shareState, g=st.game, tpl=st.tpl, note=$("#shareNote").value.trim();
-    var W=750,H=1180;
-    var canvas=$("#posterCanvas"); canvas.width=W; canvas.height=H;
+    var W=750;
+    var canvas=$("#posterCanvas");
     var ctx=canvas.getContext("2d");
-    function draw(shotImgs){ drawTemplate(ctx,tpl,g,note,st.coverImg,st.qrImg,shotImgs,W,H); cb(canvas); }
+    function render(shotImgs){
+      var valid=(shotImgs||[]).filter(function(im){ return im && im.width; });
+      var H=valid.length?1420:1180;
+      canvas.width=W; canvas.height=H;
+      var cover=safeCover(st.coverImg);
+      if(!cover){ var el=$("#shareCoverPreview"); if(el&&el.complete&&el.naturalWidth>0) cover=safeCover(el); }
+      drawTemplate(ctx,tpl,g,note,cover,st.qrImg,valid,W,H);
+      cb(canvas);
+    }
+    function afterAssets(){ loadShots(st.shots, render); }
     var needCov=!st.coverImg, needQr=!st.qrImg, pending=(needCov?1:0)+(needQr?1:0);
-    function afterAssets(){ loadShots(st.shots, draw); }
     if(!pending){ afterAssets(); return; }
     function tick(){ if(--pending<=0) afterAssets(); }
     if(needCov){
-      var src=(st.cover && st.cover.indexOf("data:")===0)?st.cover:PLACEHOLDER;
+      var src=st.cover||PLACEHOLDER;   // 用真实封面地址，不再强制占位图
       loadImg(src, function(img){ st.coverImg=img; tick(); });
     }
     if(needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
