@@ -920,7 +920,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <div class="form-field">
         <label>附加截图（可选，最多 3 张）</label>
         <div class="share-shots" id="shareShots"><button class="shot-add" id="btnAddShot" type="button">+ 添加图片</button></div>
-        <div class="set-hint">截图会按比例嵌进卡片空白区；海报二维码指向 App 下载页，先在下方预览，满意再分享</div>
+        <div class="set-hint">截图会按比例嵌进卡片空白区；海报二维码可扫码直接下载 App，先在下方预览，满意再分享</div>
       </div>
       <button class="btn btn-add" id="btnGenPoster" type="button" style="width:100%">🖼 生成预览</button>
       <canvas id="posterCanvas" style="display:none"></canvas>
@@ -1918,14 +1918,14 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 
   // ==================== 安利海报分享 ====================
   var REPO_URL = "github.com/winenb666/wine";
-  var DOWNLOAD_URL = "https://github.com/winenb666/wine/releases/latest";  // 海报二维码：最新版下载页
+  var DOWNLOAD_URL = "https://github.com/winenb666/wine/releases/latest/download/MyGameLibrary.apk";  // 海报二维码：扫码直接下载 APK
   var SHARE_TPL_KEY = "myGameLibrary.shareTpl.v1";
   var shareState = null; // {game, tpl, cover, shots[]}
 
   function loadShareTpl(){ try{ return localStorage.getItem(SHARE_TPL_KEY) || "poster"; }catch(e){ return "poster"; } }
   function saveShareTpl(t){ try{ localStorage.setItem(SHARE_TPL_KEY, t); }catch(e){} }
 
-  // 深链（保留兼容能力；海报二维码已改用 DOWNLOAD_URL 下载页）
+  // 深链（已停用：二维码改为 APK 直接下载链接，不再唤起 App、不再一键入库）
   // 格式：mygamelib://share/?g=<base64url(JSON)>，只带核心字段
   function shareDeepLink(g){
     var payload = {
