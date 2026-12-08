@@ -172,19 +172,6 @@ button { font-family:inherit; }
 .book .cover img { width:100%; height:100%; object-fit:cover; display:block; }
 .book .cover .noimg { display:grid; place-items:center; width:100%; height:100%; background:linear-gradient(160deg,#ffe3ea,#fff); }
 .book .cover .noimg svg { width:44px; height:44px; opacity:.55; }
-
-/* 宽版封面模式（16:9 完整显示，不裁剪） */
-html[data-cover="wide"] .book { aspect-ratio:16/9; }
-html[data-cover="wide"] .book .spine { display:none; }
-html[data-cover="wide"] .book .cover {
-  left:0; right:0; top:0; bottom:0;
-  border-radius:10px;
-  background:linear-gradient(160deg,#f2f6fb,#e6eef8);
-}
-html[data-cover="wide"] .book .cover img { object-fit:contain; }
-html[data-cover="wide"] .book .shade { left:0; right:0; bottom:0; height:46%; border-radius:0 0 10px 10px; }
-html[data-cover="wide"] .book .title { left:12px; right:44px; bottom:10px; font-size:12px; }
-html[data-theme="dark"][data-cover="wide"] .book .cover { background:linear-gradient(160deg,#1c2940,#121a28); }
 .book .shade {
   position:absolute; left:13px; right:4px; bottom:10px; height:38%;
   background:linear-gradient(180deg, transparent, rgba(20,28,40,.72));
@@ -560,7 +547,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     <option value="name">按名称</option>
     <option value="year">按年份</option>
   </select>
-  <button class="btn btn-ghost" id="btnRatio" type="button" title="切换封面比例">📐 竖版</button>
   <button class="btn btn-add" id="btnAdd">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     添加
@@ -731,14 +717,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
           </div>
         </div>
         <div class="set-row">
-          <label>封面比例</label>
-          <div class="seg" id="ratioSeg">
-            <button data-cover-opt="tall" type="button">📚 竖版书脊</button>
-            <button data-cover-opt="wide" type="button">🖼 宽版完整</button>
-          </div>
-          <div class="set-hint">竖版像书架、封面会裁两边；宽版 16:9 完整显示整张封面。</div>
-        </div>
-        <div class="set-row">
           <label>界面背景图</label>
           <div class="bg-preview" id="bgPreview"></div>
           <div class="set-actions">
@@ -821,7 +799,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     return {
       theme: "light",
       bg: "",
-      cover: "tall",
       provider: "zhipu",
       baseUrl: PROVIDERS.zhipu.baseUrl,
       apiKey: "",
@@ -845,17 +822,10 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   }
   function applySettings() {
     document.documentElement.setAttribute("data-theme", settings.theme === "dark" ? "dark" : "light");
-    document.documentElement.setAttribute("data-cover", settings.cover === "wide" ? "wide" : "tall");
     var bgEl = document.querySelector(".bg");
     if (bgEl) bgEl.style.backgroundImage = settings.bg ? 'url("'+settings.bg+'")' : "";
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", settings.theme === "dark" ? "#0b1220" : "#8fc7f5");
-    syncRatioBtn();
-  }
-  // 同步工具栏比例按钮文字
-  function syncRatioBtn() {
-    var b = $("#btnRatio");
-    if (b) b.textContent = settings.cover === "wide" ? "📐 宽版" : "📐 竖版";
   }
 
   // ---------- 视图状态 ----------
@@ -1556,11 +1526,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       b.classList.toggle("active", b.dataset.themeOpt === settings.theme);
     });
   }
-  function updateRatioSeg() {
-    document.querySelectorAll("#ratioSeg button").forEach(function(b){
-      b.classList.toggle("active", b.dataset.coverOpt === settings.cover);
-    });
-  }
   function updateBgPreview() {
     var p = $("#bgPreview");
     p.style.backgroundImage = settings.bg ? 'url("'+settings.bg+'")' : 'url("assets/bg/main.jpg")';
@@ -1571,7 +1536,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     $("#sApiKey").value = settings.apiKey;
     $("#sModel").value = settings.model;
     updateThemeSeg();
-    updateRatioSeg();
     updateBgPreview();
     $("#settingsMask").classList.add("show");
   }
@@ -1582,19 +1546,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     settings.theme = b.dataset.themeOpt;
     updateThemeSeg();
     applySettings();
-  });
-  $("#ratioSeg").addEventListener("click", function(e){
-    var b = e.target.closest("[data-cover-opt]"); if (!b) return;
-    settings.cover = b.dataset.coverOpt;
-    updateRatioSeg();
-    applySettings();
-  });
-  // 工具栏一键切换比例（立即保存生效）
-  $("#btnRatio").addEventListener("click", function(){
-    settings.cover = (settings.cover === "wide") ? "tall" : "wide";
-    saveSettings();
-    applySettings();
-    toast(settings.cover === "wide" ? "已切换到宽版：完整显示封面 ✦" : "已切换到竖版书架 ✦");
   });
   $("#sProvider").addEventListener("change", function(){
     var p = PROVIDERS[this.value];
