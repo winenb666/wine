@@ -29,6 +29,12 @@ import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 「我的游戏库」WebView 外壳。
@@ -43,6 +49,11 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+
+    // 搜索加速：线程池 + 结果缓存（同名关键词秒回）
+    private final ExecutorService searchPool = Executors.newFixedThreadPool(6);
+    private final ConcurrentHashMap<String, String> searchCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> detailCache = new ConcurrentHashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -114,14 +125,34 @@ public class MainActivity extends Activity {
             runAsync(new Runnable() {
                 @Override
                 public void run() {
-                    String json = null;
-                    try {
-                        json = doSteamSearch(keyword);
-                        if (json == null || "[]".equals(new JSONObject(json).optString("items", "[]"))) {
-                            json = doVndbSearch(keyword);
+                    final String key = keyword.trim().toLowerCase();
+                    String json = searchCache.get(key);       // 命中缓存：秒回
+                    if (json == null) {
+                        // Steam 与 VNDB 并行竞速，谁先返回有效结果用谁
+                        Future<String> steamF = searchPool.submit(new Callable<String>() {
+                            public String call() { try { return doSteamSearch(keyword); } catch (Exception e) { return null; } }
+                        });
+                        Future<String> vndbF = searchPool.submit(new Callable<String>() {
+                            public String call() { try { return doVndbSearch(keyword); } catch (Exception e) { return null; } }
+                        });
+                        String steam = null, vndb = null;
+                        try {
+                            // 最多等 12 秒：优先取 Steam（中文名更准），否则取 VNDB
+                            long deadline = System.currentTimeMillis() + 12000;
+                            steam = steamF.get(12000, TimeUnit.MILLISECONDS);
+                            if (hasItems(steam)) { json = steam; }
+                            else {
+                                long remain = deadline - System.currentTimeMillis();
+                                vndb = vndbF.get(Math.max(1000, remain), TimeUnit.MILLISECONDS);
+                                json = hasItems(vndb) ? vndb : (hasItems(steam) ? steam : null);
+                            }
+                        } catch (Exception e) {
+                            try { json = vndbF.get(2000, TimeUnit.MILLISECONDS); } catch (Exception ignored) {}
+                            if (!hasItems(json)) { try { json = steam; } catch (Exception ignored) {} }
                         }
-                    } catch (Exception e) {
-                        try { json = doVndbSearch(keyword); } catch (Exception e2) { json = null; }
+                        // 取消未完成的请求，避免浪费
+                        steamF.cancel(true); vndbF.cancel(true);
+                        if (hasItems(json)) searchCache.put(key, json);   // 缓存有效结果
                     }
                     final String result = json;
                     runOnUiThread(new Runnable() {
@@ -139,6 +170,15 @@ public class MainActivity extends Activity {
             });
         }
 
+        // 判断搜索结果是否非空
+        private boolean hasItems(String json) {
+            if (json == null) return false;
+            try {
+                JSONArray a = new JSONObject(json).optJSONArray("items");
+                return a != null && a.length() > 0;
+            } catch (Exception e) { return false; }
+        }
+
         /**
          * 取 Steam 详情（中文简介 + 开发商 + 年份）+ 竖版封面 base64。
          * 异步回调 window.__nativeCb(callbackId, jsonString)
@@ -148,8 +188,11 @@ public class MainActivity extends Activity {
             runAsync(new Runnable() {
                 @Override
                 public void run() {
-                    String json = null;
-                    try { json = doSteamDetail(appid); } catch (Exception e) { json = null; }
+                    String json = detailCache.get(appid);       // 命中缓存：秒回
+                    if (json == null) {
+                        try { json = doSteamDetail(appid); } catch (Exception e) { json = null; }
+                        if (json != null) detailCache.put(appid, json);
+                    }
                     final String result = json;
                     runOnUiThread(new Runnable() {
                         @Override
@@ -276,11 +319,8 @@ public class MainActivity extends Activity {
         JSONObject rel = data.optJSONObject("release_date");
         String year = rel != null ? extractYear(rel.optString("date")) : "";
 
-        // 封面：竖版 2x 优先，逐级降级
-        String cover = downloadToBase64("https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/library_600x900_2x.jpg");
-        if (cover == null) cover = downloadToBase64("https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/library_600x900.jpg");
-        if (cover == null) cover = downloadToBase64("https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/header_schinese.jpg");
-        if (cover == null) cover = downloadToBase64("https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/header.jpg");
+        // 封面：4 个地址并发竞速，谁先成功用谁（避免串行等待导致几十秒卡顿）
+        String cover = downloadCoverFast(appid);
 
         JSONObject o = new JSONObject();
         o.put("name", name);
@@ -528,10 +568,56 @@ public class MainActivity extends Activity {
 
     private HttpURLConnection open(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(20000);
+        conn.setConnectTimeout(8000);     // 连接 8 秒（原 15 秒）
+        conn.setReadTimeout(12000);       // 读取 12 秒（原 20 秒）
         conn.setInstanceFollowRedirects(true);
         return conn;
+    }
+
+    // 封面专用短超时连接（并发竞速时用，避免单个慢地址拖全局）
+    private HttpURLConnection openCover(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(5000);
+        conn.setReadTimeout(9000);
+        conn.setInstanceFollowRedirects(true);
+        return conn;
+    }
+
+    /** 4 个封面地址并发下载，取最先成功且体积合理的一张 */
+    private String downloadCoverFast(final String appid) {
+        final String[] urls = {
+            "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/library_600x900_2x.jpg",
+            "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/library_600x900.jpg",
+            "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/header_schinese.jpg",
+            "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/header.jpg"
+        };
+        // 用优先级模拟：竖版 2x 优先，但并发拉取，谁先到且有效用谁
+        java.util.List<Future<String>> fs = new java.util.ArrayList<Future<String>>();
+        for (int i = 0; i < urls.length; i++) {
+            final String u = urls[i];
+            fs.add(searchPool.submit(new Callable<String>() {
+                public String call() { return downloadToBase64(u, true); }
+            }));
+        }
+        // 最多等 10 秒，按优先级顺序 pick（优先高质量竖版）
+        long deadline = System.currentTimeMillis() + 10000;
+        for (int i = 0; i < fs.size(); i++) {
+            long remain = deadline - System.currentTimeMillis();
+            if (remain <= 0) break;
+            try {
+                String b = fs.get(i).get(remain, TimeUnit.MILLISECONDS);
+                if (b != null && b.length() > 2000) return b;
+            } catch (Exception ignored) {}
+        }
+        // 兜底：再扫一遍其它 future（可能低质量图先到）
+        for (int i = 0; i < fs.size(); i++) {
+            try {
+                String b = fs.get(i).get(200, TimeUnit.MILLISECONDS);
+                if (b != null && b.length() > 2000) return b;
+            } catch (Exception ignored) {}
+        }
+        for (Future<String> f : fs) f.cancel(true);
+        return null;
     }
 
     private String readAll(InputStream in) throws Exception {
@@ -544,10 +630,15 @@ public class MainActivity extends Activity {
     }
 
     private String downloadToBase64(String url) {
+        return downloadToBase64(url, false);
+    }
+
+    // fast=true 用短超时连接（封面并发竞速）
+    private String downloadToBase64(String url, boolean fast) {
         HttpURLConnection conn = null;
         InputStream in = null;
         try {
-            conn = open(url);
+            conn = fast ? openCover(url) : open(url);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36");
             int code = conn.getResponseCode();
             if (code != 200) return null;
