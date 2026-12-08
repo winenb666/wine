@@ -920,7 +920,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <div class="form-field">
         <label>附加截图（可选，最多 3 张）</label>
         <div class="share-shots" id="shareShots"><button class="shot-add" id="btnAddShot" type="button">+ 添加图片</button></div>
-        <div class="set-hint">截图会按比例嵌进卡片空白区，先在下方预览，满意再分享</div>
+        <div class="set-hint">截图会按比例嵌进卡片空白区；海报二维码指向 App 下载页，先在下方预览，满意再分享</div>
       </div>
       <button class="btn btn-add" id="btnGenPoster" type="button" style="width:100%">🖼 生成预览</button>
       <canvas id="posterCanvas" style="display:none"></canvas>
@@ -978,15 +978,20 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   })();
 
   // ==================== 二维码（基于 qrcode-generator 库） ====================
+  // 固定 180×180 输出：每格整数像素、居中留白、1:1 绘制不再缩放
+  // （旧的"先生成大图再缩小到160px"会把黑白格插值糊掉，导致扫不出）
+  var QR_SIZE = 180;
   function qrDataUrl(text){
     try{
-      var qr=qrcode(0,"M");qr.addData(text);qr.make();
-      var count=qr.getModuleCount(),scale=5,margin=4;
-      var size=(count+margin*2)*scale;
-      var c=document.createElement("canvas");c.width=c.height=size;
-      var ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,size,size);
+      var qr=qrcode(0,"L");qr.addData(text);qr.make();   // L 级纠错：内容短、模块少、更好扫
+      var count=qr.getModuleCount();
+      var unit=Math.max(2,Math.floor(QR_SIZE/(count+8))); // 每格整数像素
+      var span=unit*count, off=Math.floor((QR_SIZE-span)/2);
+      var c=document.createElement("canvas");c.width=c.height=QR_SIZE;
+      var ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,QR_SIZE,QR_SIZE);
       ctx.fillStyle="#000";
-      for(var r=0;r<count;r++)for(var col=0;col<count;col++) if(qr.isDark(r,col)) ctx.fillRect((col+margin)*scale,(r+margin)*scale,scale,scale);
+      for(var r=0;r<count;r++)for(var col=0;col<count;col++)
+        if(qr.isDark(r,col)) ctx.fillRect(off+col*unit,off+r*unit,unit,unit);
       return c.toDataURL("image/png");
     }catch(e){return "";}
   }
@@ -1913,13 +1918,15 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 
   // ==================== 安利海报分享 ====================
   var REPO_URL = "github.com/winenb666/wine";
+  var DOWNLOAD_URL = "https://github.com/winenb666/wine/releases/latest";  // 海报二维码：最新版下载页
   var SHARE_TPL_KEY = "myGameLibrary.shareTpl.v1";
   var shareState = null; // {game, tpl, cover, shots[]}
 
   function loadShareTpl(){ try{ return localStorage.getItem(SHARE_TPL_KEY) || "poster"; }catch(e){ return "poster"; } }
   function saveShareTpl(t){ try{ localStorage.setItem(SHARE_TPL_KEY, t); }catch(e){} }
 
-  // 深链：mygamelib://share/?g=<base64url(JSON)>，只带核心字段（不带封面，避免二维码过大）
+  // 深链（保留兼容能力；海报二维码已改用 DOWNLOAD_URL 下载页）
+  // 格式：mygamelib://share/?g=<base64url(JSON)>，只带核心字段
   function shareDeepLink(g){
     var payload = {
       n: g.name || "", d: g.dev || "", y: g.year || "",
@@ -1952,7 +1959,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     var qrDone=false, coverDone=false;
     function done(){ if(qrDone && coverDone && token===st.prepToken) st.assetsReady=true; }
 
-    loadImg(qrDataUrl(shareDeepLink(st.game)), function(img){ st.qrImg=img; qrDone=true; done(); });
+    loadImg(qrDataUrl(DOWNLOAD_URL), function(img){ st.qrImg=img; qrDone=true; done(); });
 
     var src = st.cover || PLACEHOLDER;
     function useLocal(u){
@@ -2084,10 +2091,24 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     });
   }
 
+  // 二维码区：白框 + 原尺寸 1:1 绘制 + 右侧文案（绝不缩放，保证可扫）
+  function drawQrBlock(ctx,qrImg,qrTop,c1,c2,line1,line2){
+    ctx.textAlign="left";
+    if(qrImg){
+      ctx.fillStyle="#fff"; roundRect(ctx,44,qrTop-4,190,190,12); ctx.fill();
+      ctx.drawImage(qrImg,49,qrTop+1);   // qrDataUrl 恒为 180×180，1:1 不缩放
+    }
+    ctx.fillStyle=c1; ctx.font="22px sans-serif";
+    ctx.fillText(line1,256,qrTop+46);
+    ctx.fillText(line2,256,qrTop+86);
+    ctx.fillStyle=c2; ctx.font="18px sans-serif";
+    ctx.fillText(REPO_URL,256,qrTop+136);
+  }
+
   function drawTemplate(ctx,tpl,g,note,coverImg,qrImg,shotImgs,W,H){
     ctx.textBaseline="top";
     // 有截图时把三种卡片共有的大空位扩成截图带，贴着二维码上沿，完整显示
-    var qrTop=(tpl==="poster")?(H-230):(tpl==="quote")?(H-190):(H-220);
+    var qrTop=H-236;   // 三种模板统一二维码上沿，给 180px 原尺寸二维码留足空间
     var minY=(tpl==="quote")?470:((tpl==="shelf")?728:724);
     var shotH=(shotImgs&&shotImgs.length)?Math.min(560,qrTop-24-minY):0;
     var shotY=qrTop-24-shotH;
@@ -2104,12 +2125,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       ctx.fillStyle="rgba(255,255,255,.92)";ctx.font="24px sans-serif";
       wrapText(ctx,note||g.note||"这款游戏，真心推荐给你。",44,638,W-88,36,2);
       drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
-      if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-230,180,180,12);ctx.fill();ctx.drawImage(qrImg,52,H-222,164,164); }
-      ctx.fillStyle="rgba(255,255,255,.7)";ctx.font="22px sans-serif";
-      ctx.fillText("扫码一键加入书库",248,H-180);
-      ctx.fillText("来自我的游戏库 ✦",248,H-140);
-      ctx.fillStyle="rgba(255,255,255,.55)";ctx.font="20px sans-serif";
-      ctx.fillText(REPO_URL,44,H-40);
+      drawQrBlock(ctx,qrImg,qrTop,"rgba(255,255,255,.8)","rgba(255,255,255,.55)","扫码下载「我的游戏库」","也来建一座自己的书架 ✦");
     } else if(tpl==="quote"){
       // 浅色书签
       ctx.fillStyle="#fffdf8";ctx.fillRect(0,0,W,H);
@@ -2123,10 +2139,8 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       ctx.fillStyle="#5b6f83";ctx.font="26px sans-serif";
       wrapText(ctx,"“"+(note||g.note||"写在游戏之后，是只属于我的记忆。")+"”",44,326,W-88,42,3);
       drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
-      if(qrImg){ ctx.drawImage(qrImg,44,H-190,150,150); }
-      ctx.fillStyle="#8aa0b5";ctx.font="20px sans-serif";ctx.fillText("扫码加入我的同款书库",210,H-140);
-      ctx.fillStyle="#ee5c7f";ctx.font="italic 30px Georgia,serif";ctx.fillText("— wine",W-160,H-120);
-      ctx.fillStyle="#aab8c8";ctx.font="18px sans-serif";ctx.fillText(REPO_URL,44,H-40);
+      drawQrBlock(ctx,qrImg,qrTop,"#8aa0b5","#aab8c8","扫码下载同款 App","把喜欢的游戏收进书架");
+      ctx.fillStyle="#ee5c7f";ctx.font="italic 30px Georgia,serif";ctx.fillText("— wine",W-160,qrTop+116);
     } else {
       // 书单合集（深色）
       ctx.fillStyle="#111827";ctx.fillRect(0,0,W,H);
@@ -2138,10 +2152,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       ctx.fillStyle="#cbd5e1";ctx.font="25px sans-serif";
       wrapText(ctx,note||g.note||"这几款，是我反复想起的游戏。",44,652,W-88,36,2);
       drawShotStrip(ctx,shotImgs,44,shotY,W-88,shotH);
-      if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-220,170,170,12);ctx.fill();ctx.drawImage(qrImg,52,H-212,154,154); }
-      ctx.fillStyle="#94a3b8";ctx.font="21px sans-serif";
-      ctx.fillText("扫码一键加入书库",236,H-160);
-      ctx.fillStyle="#64748b";ctx.font="19px sans-serif";ctx.fillText(REPO_URL,44,H-40);
+      drawQrBlock(ctx,qrImg,qrTop,"#94a3b8","#64748b","扫码下载「我的游戏库」","一键开启你的收藏");
     }
   }
 
@@ -2184,7 +2195,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     }
     function ensureQr(next){
       if(st.qrImg){ next(); return; }
-      loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; next(); });
+      loadImg(qrDataUrl(DOWNLOAD_URL), function(img){ st.qrImg=img; next(); });
     }
     function waitCover(next){
       if(st.coverDone || !/^https?:\/\//.test(st.cover||"")){ next(); return; }
