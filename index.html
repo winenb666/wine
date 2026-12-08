@@ -97,6 +97,32 @@ button { font-family:inherit; }
 }
 .stat-chip b { color:var(--sky-deep); font-size:15px; }
 
+/* ============ wine 署名标识 ============ */
+.wine-mark {
+  display:inline-flex; align-items:center; gap:5px; flex:none;
+  font-family:Georgia,"Times New Roman",serif; font-style:italic; font-weight:700;
+  font-size:19px; letter-spacing:.5px; line-height:1;
+  background:linear-gradient(120deg, var(--sky-deep), var(--coral-deep) 85%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 1px rgba(255,255,255,.6));
+  user-select:none; white-space:nowrap;
+}
+.wine-mark .wine-dot { font-style:normal; font-size:11px; opacity:.75; -webkit-text-fill-color:currentColor; color:var(--coral-deep); }
+[data-theme="dark"] .wine-mark { filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+
+/* ============ 卡片入场动画 ============ */
+@keyframes bookIn {
+  from { opacity:0; transform:translateY(26px) scale(.96); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+.grid .book {
+  animation:bookIn .5s cubic-bezier(.2,.8,.2,1) both;
+  animation-delay:calc(var(--i, 0) * 45ms);
+}
+@media (prefers-reduced-motion:reduce) {
+  .grid .book { animation:none; }
+}
+
 /* ============ 工具栏 ============ */
 .toolbar {
   display:flex; align-items:center; gap:10px; flex-wrap:wrap;
@@ -264,6 +290,8 @@ footer {
   text-align:center; color:var(--ink-soft); font-size:12px; line-height:1.9;
 }
 footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
+.footer-sign { font-size:13px; color:var(--ink); margin-bottom:6px; letter-spacing:.3px; }
+.footer-sign .wine-mark { vertical-align:-3px; font-size:17px; }
 
 /* ============ 弹窗 ============ */
 .modal-mask {
@@ -381,6 +409,13 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 .sr-item .sr-src.vndb { background:#b58fd9; }
 .sr-empty, .sr-loading { text-align:center; padding:14px; font-size:13px; color:var(--ink-faint); }
 .sr-loading { color:var(--sky-ink); }
+.sr-loading::before {
+  content:""; display:inline-block; width:13px; height:13px; margin-right:8px;
+  vertical-align:-2px; border-radius:50%;
+  border:2px solid rgba(143,199,245,.35); border-top-color:var(--sky-deep);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
 
 /* 一键翻译 */
 .tr-btn {
@@ -533,6 +568,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <p>把喜欢的 galgame 都收进这间云端书库 ✦</p>
     </div>
   </div>
+  <span class="wine-mark" title="由 wine 制作">wine<span class="wine-dot">✦</span></span>
   <div class="stats" id="stats"></div>
 </header>
 
@@ -559,6 +595,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 </main>
 
 <footer>
+  <p class="footer-sign">crafted with <span class="wine-mark">wine<span class="wine-dot">✦</span></span> · 只为好好收藏喜欢的作品</p>
   <p>✦ 纯个人记录 · 数据保存在本机 · 不涉及任何商业与传播 ✦</p>
   <p>封面与简介来自公开游戏资料库，仅供个人收藏整理使用。</p>
   <p><a id="btnReset">恢复初始数据</a></p>
@@ -1018,9 +1055,9 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       grid.innerHTML = '<div class="empty"><div class="big">🕮</div><p>这里还没有游戏哦～<br>点右上角「添加」放一本进来吧</p></div>';
       return;
     }
-    grid.innerHTML = list.map(function(g){
+    grid.innerHTML = list.map(function(g, idx){
       var isPlayed = g.status === "played";
-      return '<div class="book" data-id="'+g.id+'" data-status="'+g.status+'">' +
+      return '<div class="book" style="--i:'+Math.min(idx,10)+'" data-id="'+g.id+'" data-status="'+g.status+'">' +
         '<div class="spine"></div>' +
         '<div class="cover"><img src="'+coverOf(g)+'" alt="'+esc(g.name)+'" onerror="this.onerror=null;this.parentNode.innerHTML=\'<div class=&quot;noimg&quot;><svg viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#4a90d9&quot; stroke-width=&quot;1.5&quot;><path d=&quot;M4 19.5A2.5 2.5 0 0 1 6.5 17H20&quot;/><path d=&quot;M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z&quot;/></svg></div>\'"></div>' +
         '<button class="fav-btn'+(g.fav?' on':'')+'" data-act="fav" aria-label="收藏">'+heartIcon(!!g.fav)+'</button>' +
