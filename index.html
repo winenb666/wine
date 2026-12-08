@@ -53,6 +53,44 @@ button { font-family:inherit; }
   pointer-events:none;
 }
 
+/* 漂浮光斑背景：3 个大模糊光球缓慢漂移，纯 transform 合成 */
+.bg-orbs { position:fixed; inset:0; z-index:-2; overflow:hidden; pointer-events:none; }
+.bg-orb {
+  position:absolute; border-radius:50%; filter:blur(60px);
+  will-change:transform; opacity:.5;
+}
+.orb-a {
+  width:46vmax; height:46vmax; left:-12%; top:-10%;
+  background:radial-gradient(circle, #8ec5ff, #b6dcff 60%, transparent 72%);
+  animation:orbDriftA 26s ease-in-out infinite alternate;
+}
+.orb-b {
+  width:40vmax; height:40vmax; right:-14%; top:24%;
+  background:radial-gradient(circle, #ffb6cf, #ffd4e4 60%, transparent 72%);
+  animation:orbDriftB 32s ease-in-out infinite alternate;
+}
+.orb-c {
+  width:50vmax; height:50vmax; left:22%; bottom:-22%;
+  background:radial-gradient(circle, #b8e0f5, #d7f0e4 60%, transparent 72%);
+  animation:orbDriftC 30s ease-in-out infinite alternate;
+}
+@keyframes orbDriftA {
+  0%   { transform:translate3d(0,0,0) scale(1); }
+  100% { transform:translate3d(12vw, 10vh, 0) scale(1.15); }
+}
+@keyframes orbDriftB {
+  0%   { transform:translate3d(0,0,0) scale(1.05); }
+  100% { transform:translate3d(-14vw, -8vh, 0) scale(.9); }
+}
+@keyframes orbDriftC {
+  0%   { transform:translate3d(0,0,0) scale(1); }
+  100% { transform:translate3d(10vw, -12vh, 0) scale(1.12); }
+}
+[data-theme="dark"] .bg-orb { opacity:.32; }
+@media (prefers-reduced-motion:reduce) {
+  .bg-orb { animation:none !important; }
+}
+
 /* ============ 顶部栏 ============ */
 .topbar {
   position:sticky; top:0; z-index:40;
@@ -97,30 +135,46 @@ button { font-family:inherit; }
 }
 .stat-chip b { color:var(--sky-deep); font-size:15px; }
 
-/* ============ wine 署名标识 ============ */
-.wine-mark {
-  display:inline-flex; align-items:center; gap:5px; flex:none;
-  font-family:Georgia,"Times New Roman",serif; font-style:italic; font-weight:700;
-  font-size:19px; letter-spacing:.5px; line-height:1;
-  background:linear-gradient(120deg, var(--sky-deep), var(--coral-deep) 85%);
-  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 1px 1px rgba(255,255,255,.6));
-  user-select:none; white-space:nowrap;
+/* ============ 卡片动画：高光扫过入场 + 3D 悬浮倾斜 ============ */
+/* 入场用独立属性 translate/scale/opacity，常驻倾斜用 transform，两者互不覆盖 */
+@keyframes bookSheenIn {
+  from { opacity:0; translate:0 24px; scale:.95; }
+  to   { opacity:1; translate:0 0;   scale:1; }
 }
-.wine-mark .wine-dot { font-style:normal; font-size:11px; opacity:.75; -webkit-text-fill-color:currentColor; color:var(--coral-deep); }
-[data-theme="dark"] .wine-mark { filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-
-/* ============ 卡片入场动画 ============ */
-@keyframes bookIn {
-  from { opacity:0; transform:translateY(26px) scale(.96); }
-  to   { opacity:1; transform:translateY(0) scale(1); }
+/* 高光从封面左上扫到右下，突出封面原画 */
+@keyframes bookSheenSweep {
+  0%   { translate:-160% 0; opacity:0; }
+  28%  { opacity:.85; }
+  100% { translate:160% 0;  opacity:0; }
+}
+/* 常驻：书本轻微 3D 呼吸式倾斜，错落相位让整架书不同步 */
+@keyframes bookFloatTilt {
+  0%,100% { transform:perspective(850px) rotateY(-6deg) rotateX(3deg); }
+  50%     { transform:perspective(850px) rotateY(6deg)  rotateX(-3deg); }
 }
 .grid .book {
-  animation:bookIn .5s cubic-bezier(.2,.8,.2,1) both;
-  animation-delay:calc(var(--i, 0) * 45ms);
+  animation:
+    bookSheenIn .52s cubic-bezier(.2,.8,.2,1) both,
+    bookFloatTilt 9s ease-in-out infinite;
+  animation-delay:
+    calc(var(--i,0) * 55ms),
+    calc(.6s + var(--i,0) * -0.5s);
+  /* 入场动画始终播放；悬浮倾斜默认暂停，仅视口内卡片启用 */
+  animation-play-state:running, paused;
+}
+.grid .book.in-view { animation-play-state:running, running; }
+/* 滚动期间暂停所有倾斜，减少 GPU 合成压力，停手后恢复 */
+body.is-scrolling .grid .book,
+body.is-scrolling .grid .book.in-view { animation-play-state:running, paused; }
+.book .cover::after {
+  content:""; position:absolute; inset:-30% -75%; z-index:2;
+  background:linear-gradient(105deg, transparent 43%, rgba(255,255,255,.72) 50%, transparent 57%);
+  pointer-events:none; opacity:0;
+  animation:bookSheenSweep .85s ease-in-out both;
+  animation-delay:calc(.2s + var(--i,0) * 55ms);
 }
 @media (prefers-reduced-motion:reduce) {
-  .grid .book { animation:none; }
+  .grid .book, .book .cover::after { animation:none !important; }
 }
 
 /* ============ 工具栏 ============ */
@@ -243,8 +297,8 @@ button { font-family:inherit; }
 .quick button svg { width:15px; height:15px; }
 
 @media (hover:hover) {
-  .book:hover { transform:translateY(-8px); z-index:5; }
-  .book:hover .cover { box-shadow:var(--shadow-lift); }
+  .book:hover { z-index:5; }
+  .book:hover .cover { box-shadow:var(--shadow-lift); filter:brightness(1.05); }
   .book:hover .quick { opacity:1; transform:translateY(0); pointer-events:auto; }
 }
 
@@ -291,7 +345,6 @@ footer {
 }
 footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 .footer-sign { font-size:13px; color:var(--ink); margin-bottom:6px; letter-spacing:.3px; }
-.footer-sign .wine-mark { vertical-align:-3px; font-size:17px; }
 
 /* ============ 弹窗 ============ */
 .modal-mask {
@@ -553,6 +606,11 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 
 <div class="bg" aria-hidden="true"></div>
 <div class="bg-tint" aria-hidden="true"></div>
+<div class="bg-orbs" aria-hidden="true">
+  <span class="bg-orb orb-a"></span>
+  <span class="bg-orb orb-b"></span>
+  <span class="bg-orb orb-c"></span>
+</div>
 
 <!-- 顶部栏 -->
 <header class="topbar">
@@ -568,7 +626,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <p>把喜欢的 galgame 都收进这间云端书库 ✦</p>
     </div>
   </div>
-  <span class="wine-mark" title="由 wine 制作">wine<span class="wine-dot">✦</span></span>
   <div class="stats" id="stats"></div>
 </header>
 
@@ -595,7 +652,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 </main>
 
 <footer>
-  <p class="footer-sign">crafted with <span class="wine-mark">wine<span class="wine-dot">✦</span></span> · 只为好好收藏喜欢的作品</p>
+  <p class="footer-sign">只为好好收藏喜欢的作品</p>
   <p>✦ 纯个人记录 · 数据保存在本机 · 不涉及任何商业与传播 ✦</p>
   <p>封面与简介来自公开游戏资料库，仅供个人收藏整理使用。</p>
   <p><a id="btnReset">恢复初始数据</a></p>
@@ -1048,6 +1105,42 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     return "购买链接";
   }
 
+  // ---------- 卡片动画性能：视口内才播放倾斜 + 滚动暂停 ----------
+  var bookObserver = null, observedBooks = [];
+  try {
+    bookObserver = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting) en.target.classList.add("in-view");
+        else en.target.classList.remove("in-view");
+      });
+    }, { rootMargin:"80px 0px", threshold:0.01 });
+  } catch(e) { bookObserver = null; }
+
+  function observeBooks() {
+    observedBooks.forEach(function(b){ if (bookObserver) bookObserver.unobserve(b); });
+    var books = grid.querySelectorAll(".book");
+    observedBooks = Array.prototype.slice.call(books);
+    if (bookObserver) {
+      observedBooks.forEach(function(b){ bookObserver.observe(b); });
+    } else {
+      observedBooks.forEach(function(b){ b.classList.add("in-view"); });
+    }
+  }
+
+  // 滚动期间暂停所有倾斜，停手 150ms 后恢复（passive 不阻塞滚动）
+  var scrollIdleTimer = null;
+  function onScrollActive() {
+    if (!document.body.classList.contains("is-scrolling")) {
+      document.body.classList.add("is-scrolling");
+    }
+    if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
+    scrollIdleTimer = setTimeout(function(){
+      document.body.classList.remove("is-scrolling");
+    }, 150);
+  }
+  window.addEventListener("scroll", onScrollActive, { passive:true });
+  window.addEventListener("touchmove", onScrollActive, { passive:true });
+
   function render() {
     renderTabs();
     var list = filtered();
@@ -1071,6 +1164,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
         '</div>' +
       '</div>';
     }).join("");
+    observeBooks();
   }
 
   // ---------- 查找 ----------
