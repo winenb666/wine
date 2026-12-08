@@ -960,9 +960,22 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 (function(){
   "use strict";
   var LS_KEY = "myGameLibrary.v1";
-  var PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf3fb"/><stop offset="1" stop-color="#ffe3ea"/></linearGradient></defs><rect width="300" height="420" fill="url(#g)"/><g fill="none" stroke="#4a90d9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="M70 90h160v220H70z"/><path d="M120 130h60M120 160h60M120 190h40"/></g><text x="150" y="350" font-size="24" text-anchor="middle" fill="#4a90d9" font-family="sans-serif" font-weight="bold">未设置封面</text></svg>'
-  );
+  var PLACEHOLDER = (function(){
+    try {
+      var c=document.createElement("canvas"); c.width=300; c.height=420;
+      var x=c.getContext("2d");
+      var g=x.createLinearGradient(0,0,300,420);
+      g.addColorStop(0,"#eaf3fb"); g.addColorStop(1,"#ffe3ea");
+      x.fillStyle=g; x.fillRect(0,0,300,420);
+      x.globalAlpha=.5; x.strokeStyle="#4a90d9"; x.lineWidth=5;
+      x.strokeRect(70,90,160,220);
+      x.beginPath(); x.moveTo(120,140); x.lineTo(180,140);
+      x.moveTo(120,175); x.lineTo(180,175); x.moveTo(120,210); x.lineTo(160,210); x.stroke();
+      x.globalAlpha=1; x.fillStyle="#4a90d9"; x.font="bold 24px sans-serif";
+      x.textAlign="center"; x.fillText("未设置封面",150,360);
+      return c.toDataURL("image/png");
+    } catch(e){ return ""; }
+  })();
 
   // ==================== 二维码（基于 qrcode-generator 库） ====================
   function qrDataUrl(text){
@@ -1917,7 +1930,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   }
 
   function openShare(g){
-    shareState = { game: g, tpl: loadShareTpl(), cover: coverOf(g), shots: [], coverImg:null, qrImg:null, assetsReady:false, prepToken:0 };
+    shareState = { game: g, tpl: loadShareTpl(), cover: coverOf(g), shots: [], coverImg:null, qrImg:null, assetsReady:false, coverDone:false, prepToken:0 };
     var tpl = $("#shareTpl").querySelectorAll("button");
     for (var i=0;i<tpl.length;i++) tpl[i].classList.toggle("active", tpl[i].dataset.tpl === shareState.tpl);
     $("#shareNote").value = "";
@@ -1930,38 +1943,47 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     prepareShareAssets(); // 后台并行预生成二维码 + 本地化封面，点生成时即可秒出
   }
 
-  // 预准备海报素材：二维码（本地生成）+ 封面（远程先用桥接下载成 dataURL，既提速又避免 canvas 跨域污染）
+  // 预准备素材：封面一律先转成本地 dataURL，杜绝跨域图污染 canvas
   function prepareShareAssets(){
     var st = shareState; if (!st) return;
-    var token = ++st.prepToken;          // 防止换封面时旧回调覆盖新结果
+    var token = ++st.prepToken;
     st.assetsReady = false;
-    var pending = 2;
-    function done(){ if (--pending <= 0 && token === st.prepToken) st.assetsReady = true; }
+    st.coverDone = false;
+    var qrDone=false, coverDone=false;
+    function done(){ if(qrDone && coverDone && token===st.prepToken) st.assetsReady=true; }
 
-    // 二维码：深链只依赖游戏本身，与安利语无关，可提前生成
-    loadImg(qrDataUrl(shareDeepLink(st.game)), function(img){ st.qrImg = img; done(); });
+    loadImg(qrDataUrl(shareDeepLink(st.game)), function(img){ st.qrImg=img; qrDone=true; done(); });
 
-    // 封面：本地 dataURL 直接加载；远程 URL 走桥接下载成本地 dataURL
     var src = st.cover || PLACEHOLDER;
-    function loadCover(s){ loadImg(s, function(img){ st.coverImg = img; done(); }); }
-    if (src.indexOf("data:") === 0 || !/^https?:\/\//.test(src)) {
-      // 本地 dataURL / 相对路径 / file / content：缩略图能显示，Image 一样能加载
-      loadCover(src);
-    } else if (hasBridge && window.AndroidBridge.downloadImage) {
-      // 远程封面：先桥接转 dataURL 避免 canvas 跨域污染，失败/超时退回原地址
-      var cbId = "s" + (++searchCbSeq);
-      var settled = false;
-      function finish(u){ if(settled) return; settled = true; loadCover(u); }
-      searchCbs[cbId] = function(b64){
-        if (b64 && b64.indexOf("data:image") === 0) {
-          if (token === st.prepToken) { st.cover = b64; $("#shareCoverPreview").src = b64; }
-          finish(b64);
-        } else finish(src);
+    function useLocal(u){
+      loadImg(u, function(img){
+        if(token!==st.prepToken) return;
+        st.coverImg=img; st.coverDone=true; coverDone=true; done();
+      });
+    }
+    function fallback(){ if(token===st.prepToken) useLocal(PLACEHOLDER); }
+
+    if(src.indexOf("data:")===0 || !/^https?:\/\//.test(src)){
+      useLocal(src);                       // 已是本地内联图
+    } else if(hasBridge && window.AndroidBridge.downloadImage){
+      var cbId="s"+(++searchCbSeq);
+      var settled=false;
+      searchCbs[cbId]=function(b64){
+        if(settled || token!==st.prepToken) return;
+        settled=true;
+        if(b64 && b64.indexOf("data:image")===0){
+          st.cover=b64; $("#shareCoverPreview").src=b64;
+          // 写回书库：今后分享直接用本地图，不必每次联网下载
+          try{ if(b64.length<260000){ st.game.customCover=b64; save(); } }catch(e){}
+          useLocal(b64);
+        } else fallback();
       };
-      try { window.AndroidBridge.downloadImage(src, cbId); } catch(e){ finish(src); }
-      setTimeout(function(){ finish(src); }, 1500);
+      try{ window.AndroidBridge.downloadImage(src, cbId); }
+      catch(e){ settled=true; fallback(); }
+      // Java 侧无论成败都会回调；此处仅防桥接线程异常的极端情况，且只用本地占位
+      setTimeout(function(){ if(!settled){ settled=true; fallback(); } }, 15000);
     } else {
-      loadCover(src);
+      fallback();
     }
   }
   function renderShots(){
@@ -2132,9 +2154,11 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     });
   }
 
-  // 判断图源是否能安全画进 canvas（跨域图会污染导致导出抛错）
+  // 只有本地内联图源才能安全画进 canvas；跨域 http 图会污染导致整张海报导出失败
   function safeCover(img){
-    if(!img) return null;
+    if(!img || !img.width) return null;
+    var src=img.currentSrc || img.src || "";
+    if(/^(data:|blob:)/i.test(src)) return img;
     try{
       var c=document.createElement("canvas"); c.width=8; c.height=8;
       c.getContext("2d").drawImage(img,0,0,8,8);
@@ -2143,7 +2167,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     }catch(e){ return null; }
   }
 
-  // 生成海报：封面用真实地址；有截图时自动加高卡片，把空白区变成截图带
+  // 生成海报：等封面本地化就绪再画，有截图时自动加高卡片
   function buildPoster(cb){
     var st=shareState, g=st.game, tpl=st.tpl, note=$("#shareNote").value.trim();
     var W=750;
@@ -2158,15 +2182,19 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       drawTemplate(ctx,tpl,g,note,cover,st.qrImg,valid,W,H);
       cb(canvas);
     }
-    function afterAssets(){ loadShots(st.shots, render); }
-    var needCov=!st.coverImg, needQr=!st.qrImg, pending=(needCov?1:0)+(needQr?1:0);
-    if(!pending){ afterAssets(); return; }
-    function tick(){ if(--pending<=0) afterAssets(); }
-    if(needCov){
-      var src=st.cover||PLACEHOLDER;   // 用真实封面地址，不再强制占位图
-      loadImg(src, function(img){ st.coverImg=img; tick(); });
+    function ensureQr(next){
+      if(st.qrImg){ next(); return; }
+      loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; next(); });
     }
-    if(needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
+    function waitCover(next){
+      if(st.coverDone || !/^https?:\/\//.test(st.cover||"")){ next(); return; }
+      var t=0;
+      (function poll(){
+        if(st.coverDone || t>=12000){ next(); return; }
+        t+=120; setTimeout(poll,120);
+      })();
+    }
+    waitCover(function(){ ensureQr(function(){ loadShots(st.shots, render); }); });
   }
 
   function hideConfirm(){ var b=$("#btnConfirmShare"); if(b) b.style.display="none"; }
