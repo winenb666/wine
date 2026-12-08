@@ -920,11 +920,12 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <div class="form-field">
         <label>附加截图（可选，最多 3 张）</label>
         <div class="share-shots" id="shareShots"><button class="shot-add" id="btnAddShot" type="button">+ 添加图片</button></div>
-        <div class="set-hint">截图会拼在海报下方合成一张长图，微信、QQ 等所有平台都能完整发出</div>
+        <div class="set-hint">截图会按比例嵌进卡片空白区，先在下方预览，满意再分享</div>
       </div>
-      <button class="btn btn-add" id="btnGenPoster" type="button" style="width:100%">✨ 生成并分享</button>
+      <button class="btn btn-add" id="btnGenPoster" type="button" style="width:100%">🖼 生成预览</button>
       <canvas id="posterCanvas" style="display:none"></canvas>
       <div id="posterPreview" class="poster-preview"></div>
+      <button class="btn btn-add" id="btnConfirmShare" type="button" style="width:100%;display:none;margin-top:12px;background:linear-gradient(135deg,#4a90d9,#6aa9e8)">📤 确认分享</button>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-close>关闭</button>
@@ -1922,6 +1923,8 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     $("#shareNote").value = "";
     $("#shareCoverPreview").src = shareState.cover;
     $("#posterPreview").innerHTML = "";
+    shareState.lastPoster = null;
+    hideConfirm();
     renderShots();
     $("#shareMask").classList.add("show");
     prepareShareAssets(); // 后台并行预生成二维码 + 本地化封面，点生成时即可秒出
@@ -1967,24 +1970,25 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     var add = document.createElement("button"); add.className="shot-add"; add.id="btnAddShot"; add.type="button"; add.textContent="+ 添加图片";
     box.appendChild(add);
     add.addEventListener("click", function(){ $("#shareShotInput").click(); });
-    box.querySelectorAll(".shot-rm").forEach(function(b){ b.addEventListener("click", function(){ shareState.shots.splice(+this.dataset.i,1); renderShots(); }); });
+    box.querySelectorAll(".shot-rm").forEach(function(b){ b.addEventListener("click", function(){ shareState.shots.splice(+this.dataset.i,1); renderShots(); hideConfirm(); }); });
   }
   $("#shareTpl").addEventListener("click", function(e){
     var b=e.target.closest("button"); if(!b)return;
     shareState.tpl=b.dataset.tpl; saveShareTpl(shareState.tpl);
     this.querySelectorAll("button").forEach(function(x){ x.classList.toggle("active", x===b); });
+    hideConfirm();
   });
   $("#btnShareCover").addEventListener("click", function(){ $("#shareCoverInput").click(); });
   $("#shareCoverInput").addEventListener("change", function(e){
     var f=e.target.files[0]; if(!f)return;
-    processImage(f, function(dataUrl){ shareState.cover=dataUrl; $("#shareCoverPreview").src=dataUrl; prepareShareAssets(); toast("封面已临时替换 ✦"); }, 720);
+    processImage(f, function(dataUrl){ shareState.cover=dataUrl; $("#shareCoverPreview").src=dataUrl; prepareShareAssets(); hideConfirm(); toast("封面已临时替换 ✦"); }, 720);
     e.target.value="";
   });
   $("#shareShotInput").addEventListener("change", function(e){
     var files=Array.prototype.slice.call(e.target.files||[]);
     var room=3-shareState.shots.length;
     files.slice(0,Math.max(0,room)).forEach(function(f,i){
-      processImage(f, function(dataUrl){ shareState.shots.push(dataUrl); renderShots(); }, 720);
+      processImage(f, function(dataUrl){ shareState.shots.push(dataUrl); renderShots(); hideConfirm(); }, 720);
     });
     if(files.length>room) toast("最多附加 3 张截图");
     e.target.value="";
@@ -2039,7 +2043,27 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     if (needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
   }
 
-  function drawTemplate(ctx,tpl,g,note,coverImg,qrImg,W,H){
+  // 把若干截图按比例铺进卡片空白区（cover 裁剪填充，圆角）
+  function drawShotStrip(ctx, imgs, x, y, w, h){
+    var valid=(imgs||[]).filter(function(im){ return im && im.width; });
+    if(!valid.length) return;
+    var n=valid.length, gap=10;
+    var cw=(w-gap*(n-1))/n;
+    valid.forEach(function(im,i){
+      var cx=x+i*(cw+gap), cy=y;
+      ctx.save();
+      roundRect(ctx,cx,cy,cw,h,10); ctx.clip();
+      var ir=im.width/im.height, br=cw/h, sw,sh,sx,sy;
+      if(ir>br){ sh=im.height; sw=sh*br; sx=(im.width-sw)/2; sy=0; }
+      else{ sw=im.width; sh=sw/br; sx=0; sy=(im.height-sh)/2; }
+      ctx.drawImage(im,sx,sy,sw,sh,cx,cy,cw,h);
+      ctx.restore();
+      ctx.strokeStyle="rgba(255,255,255,.55)"; ctx.lineWidth=2;
+      roundRect(ctx,cx,cy,cw,h,10); ctx.stroke();
+    });
+  }
+
+  function drawTemplate(ctx,tpl,g,note,coverImg,qrImg,shotImgs,W,H){
     ctx.textBaseline="top";
     if(tpl==="poster"){
       // 深蓝渐变背景
@@ -2047,13 +2071,13 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       bg.addColorStop(0,"#1b2a4a");bg.addColorStop(0.55,"#2d4a7c");bg.addColorStop(1,"#ee5c7f");
       ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
       ctx.fillStyle="rgba(255,255,255,.75)";ctx.font="600 22px sans-serif";
-      ctx.fillText("WINE の 游戏推荐",44,46);
-      drawCover(ctx,coverImg,44,92,W-88,470);
-      ctx.fillStyle="#fff";ctx.font="bold 44px sans-serif";wrapText(ctx,g.name,44,590,W-88,54,2);
-      if(g.rating>0){ ctx.fillStyle="#ffd166";ctx.font="30px sans-serif";ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,690); }
-      ctx.fillStyle="rgba(255,255,255,.92)";ctx.font="26px sans-serif";
-      wrapText(ctx,note||g.note||"这款游戏，真心推荐给你。",44,740,W-88,40,3);
-      // 二维码
+      ctx.fillText("WINE の 游戏推荐",44,40);
+      drawCover(ctx,coverImg,44,80,W-88,400);
+      ctx.fillStyle="#fff";ctx.font="bold 42px sans-serif";wrapText(ctx,g.name,44,498,W-88,52,2);
+      if(g.rating>0){ ctx.fillStyle="#ffd166";ctx.font="28px sans-serif";ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,592); }
+      ctx.fillStyle="rgba(255,255,255,.92)";ctx.font="24px sans-serif";
+      wrapText(ctx,note||g.note||"这款游戏，真心推荐给你。",44,638,W-88,36,2);
+      drawShotStrip(ctx,shotImgs,44,724,W-88,190);
       if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-230,180,180,12);ctx.fill();ctx.drawImage(qrImg,52,H-222,164,164); }
       ctx.fillStyle="rgba(255,255,255,.7)";ctx.font="22px sans-serif";
       ctx.fillText("扫码一键加入书库",248,H-180);
@@ -2065,13 +2089,14 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       ctx.fillStyle="#fffdf8";ctx.fillRect(0,0,W,H);
       var b2=ctx.createLinearGradient(0,0,W,H);b2.addColorStop(0,"rgba(255,227,234,.5)");b2.addColorStop(1,"rgba(255,255,255,0)");
       ctx.fillStyle=b2;ctx.fillRect(0,0,W,H);
-      ctx.fillStyle="#ee5c7f";ctx.font="bold 22px sans-serif";ctx.fillText("M Y   G A M E   N O T E",44,48);
-      drawCover(ctx,coverImg,44,100,150,206);
-      ctx.fillStyle="#34495e";ctx.font="bold 36px sans-serif";wrapText(ctx,g.name,214,110,W-258,46,2);
-      ctx.fillStyle="#8aa0b5";ctx.font="22px sans-serif";ctx.fillText((g.dev||"")+"  "+(g.year||""),214,210);
-      if(g.score){ ctx.fillStyle="#ee5c7f";ctx.font="bold 30px sans-serif";ctx.fillText("★ "+g.score,214,256); }
+      ctx.fillStyle="#ee5c7f";ctx.font="bold 22px sans-serif";ctx.fillText("M Y   G A M E   N O T E",44,44);
+      drawCover(ctx,coverImg,44,98,150,206);
+      ctx.fillStyle="#34495e";ctx.font="bold 36px sans-serif";wrapText(ctx,g.name,214,108,W-258,46,2);
+      ctx.fillStyle="#8aa0b5";ctx.font="22px sans-serif";ctx.fillText((g.dev||"")+"  "+(g.year||""),214,208);
+      if(g.score){ ctx.fillStyle="#ee5c7f";ctx.font="bold 30px sans-serif";ctx.fillText("★ "+g.score,214,254); }
       ctx.fillStyle="#5b6f83";ctx.font="26px sans-serif";
-      wrapText(ctx,"“"+(note||g.note||"写在游戏之后，是只属于我的记忆。")+"”",44,350,W-88,44,4);
+      wrapText(ctx,"“"+(note||g.note||"写在游戏之后，是只属于我的记忆。")+"”",44,326,W-88,42,3);
+      drawShotStrip(ctx,shotImgs,44,470,W-88,210);
       if(qrImg){ ctx.drawImage(qrImg,44,H-190,150,150); }
       ctx.fillStyle="#8aa0b5";ctx.font="20px sans-serif";ctx.fillText("扫码加入我的同款书库",210,H-140);
       ctx.fillStyle="#ee5c7f";ctx.font="italic 30px Georgia,serif";ctx.fillText("— wine",W-160,H-120);
@@ -2079,13 +2104,14 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     } else {
       // 书单合集（深色）
       ctx.fillStyle="#111827";ctx.fillRect(0,0,W,H);
-      ctx.fillStyle="#fff";ctx.font="bold 40px sans-serif";ctx.fillText("我的私藏书单",44,46);
-      drawCover(ctx,coverImg,44,110,W-88,520);
-      ctx.fillStyle="#fff";ctx.font="bold 42px sans-serif";wrapText(ctx,g.name,44,660,W-88,52,2);
+      ctx.fillStyle="#fff";ctx.font="bold 40px sans-serif";ctx.fillText("我的私藏书单",44,40);
+      drawCover(ctx,coverImg,44,96,W-88,400);
+      ctx.fillStyle="#fff";ctx.font="bold 40px sans-serif";wrapText(ctx,g.name,44,514,W-88,50,2);
       ctx.fillStyle="#ffd166";ctx.font="28px sans-serif";
-      if(g.rating>0) ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,760);
-      ctx.fillStyle="#cbd5e1";ctx.font="26px sans-serif";
-      wrapText(ctx,note||g.note||"这几款，是我反复想起的游戏。",44,810,W-88,40,3);
+      if(g.rating>0) ctx.fillText("★".repeat(g.rating)+"☆".repeat(5-g.rating),44,608);
+      ctx.fillStyle="#cbd5e1";ctx.font="25px sans-serif";
+      wrapText(ctx,note||g.note||"这几款，是我反复想起的游戏。",44,652,W-88,36,2);
+      drawShotStrip(ctx,shotImgs,44,728,W-88,190);
       if(qrImg){ ctx.fillStyle="#fff";roundRect(ctx,44,H-220,170,170,12);ctx.fill();ctx.drawImage(qrImg,52,H-212,154,154); }
       ctx.fillStyle="#94a3b8";ctx.font="21px sans-serif";
       ctx.fillText("扫码一键加入书库",236,H-160);
@@ -2093,46 +2119,59 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     }
   }
 
-  // 把海报与附加截图垂直拼成一张长图：单图分享，兼容微信等不支持多图的平台
-  function buildShareCanvas(base, cb){
-    var shots=shareState.shots||[];
-    if(!shots.length){ cb(base); return; }
-    var imgs=new Array(shots.length), left=shots.length;
-    function done(){
-      var gap=12, W=base.width;
-      var hs=imgs.map(function(im){ return im?Math.round(im.height*W/im.width):0; });
-      var totalH=base.height;
-      hs.forEach(function(h){ if(h>0) totalH+=h+gap; });
-      var out=document.createElement("canvas"); out.width=W; out.height=totalH;
-      var ctx=out.getContext("2d");
-      ctx.fillStyle="#eef2f7"; ctx.fillRect(0,0,W,totalH);
-      ctx.drawImage(base,0,0);
-      var y=base.height;
-      imgs.forEach(function(im,i){
-        if(im){ ctx.drawImage(im,0,y+gap,W,hs[i]); y+=hs[i]+gap; }
-      });
-      cb(out);
-    }
-    shots.forEach(function(src,i){
-      loadImg(src, function(im){ imgs[i]=im; if(--left<=0) done(); });
+  // 加载多张截图 dataURL 为 Image（并行的本地操作）
+  function loadShots(srcs, cb){
+    var list=srcs||[], imgs=new Array(list.length), left=list.length;
+    if(!left){ cb(imgs); return; }
+    list.forEach(function(src,i){
+      loadImg(src, function(im){ imgs[i]=im; if(--left<=0) cb(imgs); });
     });
   }
 
+  // 生成海报 Canvas：素材已预生成则同步绘制，秒出；截图嵌进卡片空白区
+  function buildPoster(cb){
+    var st=shareState, g=st.game, tpl=st.tpl, note=$("#shareNote").value.trim();
+    var W=750,H=1180;
+    var canvas=$("#posterCanvas"); canvas.width=W; canvas.height=H;
+    var ctx=canvas.getContext("2d");
+    function draw(shotImgs){ drawTemplate(ctx,tpl,g,note,st.coverImg,st.qrImg,shotImgs,W,H); cb(canvas); }
+    var needCov=!st.coverImg, needQr=!st.qrImg, pending=(needCov?1:0)+(needQr?1:0);
+    function afterAssets(){ loadShots(st.shots, draw); }
+    if(!pending){ afterAssets(); return; }
+    function tick(){ if(--pending<=0) afterAssets(); }
+    if(needCov){
+      var src=(st.cover && st.cover.indexOf("data:")===0)?st.cover:PLACEHOLDER;
+      loadImg(src, function(img){ st.coverImg=img; tick(); });
+    }
+    if(needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
+  }
+
+  function hideConfirm(){ var b=$("#btnConfirmShare"); if(b) b.style.display="none"; }
+  $("#shareNote").addEventListener("input", hideConfirm);
+
+  // 第一步：只生成预览，不写相册、不调分享
   $("#btnGenPoster").addEventListener("click", function(){
-    if(!hasBridge || !window.AndroidBridge.shareImages){ toast("此功能需在 App 内使用"); return; }
     var btn=this; btn.disabled=true; btn.textContent="生成中…";
     buildPoster(function(canvas){
-      buildShareCanvas(canvas, function(finalCanvas){
-        var poster=finalCanvas.toDataURL("image/jpeg", 0.9);
-        $("#posterPreview").innerHTML='<img src="'+poster+'" alt="海报预览">';
-        var text=shareState.game.name+" — "+(shareState.game.note||"推荐给你一款好游戏")+" （来自我的游戏库）";
-        try{
-          window.AndroidBridge.shareImages(JSON.stringify([poster]), text);
-          toast(shareState.shots.length ? "长图已生成（含截图），选择平台分享吧 ✦" : "海报已生成，选择分享平台吧 ✦");
-        }catch(e){ toast("分享调用失败，可长按预览图保存"); }
-        btn.disabled=false; btn.textContent="✨ 生成并分享";
-      });
+      var poster=canvas.toDataURL("image/jpeg", 0.9);
+      shareState.lastPoster=poster;
+      $("#posterPreview").innerHTML='<img src="'+poster+'" alt="海报预览">';
+      var cf=$("#btnConfirmShare"); if(cf) cf.style.display="block";
+      toast(shareState.shots.length ? "长图预览已生成，满意再点确认分享 ✦" : "海报预览已生成，满意再点确认分享 ✦");
+      btn.disabled=false; btn.textContent="🖼 生成预览";
     });
+  });
+
+  // 第二步：确认后才保存相册并弹系统分享
+  $("#btnConfirmShare").addEventListener("click", function(){
+    if(!hasBridge || !window.AndroidBridge.shareImages){ toast("此功能需在 App 内使用"); return; }
+    var poster=shareState && shareState.lastPoster;
+    if(!poster){ toast("请先生成预览"); return; }
+    var text=shareState.game.name+" — "+(shareState.game.note||"推荐给你一款好游戏")+" （来自我的游戏库）";
+    try{
+      window.AndroidBridge.shareImages(JSON.stringify([poster]), text);
+      toast("选择分享平台吧 ✦");
+    }catch(e){ toast("分享调用失败，可长按预览图保存"); }
   });
 
   // ==================== 收到分享码：一键入库 ====================

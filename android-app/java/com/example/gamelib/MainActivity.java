@@ -1,6 +1,7 @@
 package com.example.gamelib;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -95,6 +96,8 @@ public class MainActivity extends Activity {
 
                 Intent intent = params.createIntent();
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+                // multiple 输入时确保允许选多张（部分机型 createIntent 不带该标志）
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     String[] types = params.getAcceptTypes();
                     if (types != null && types.length > 0 && !"*/*".equals(types[0])) {
@@ -749,8 +752,17 @@ public class MainActivity extends Activity {
         if (requestCode == FILE_CHOOSER_REQUEST) {
             if (filePathCallback == null) return;
             Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                results = new Uri[]{ data.getData() };
+            if (resultCode == RESULT_OK && data != null) {
+                // 多选：相册返回 ClipData
+                ClipData clip = data.getClipData();
+                if (clip != null && clip.getItemCount() > 0) {
+                    int n = clip.getItemCount();
+                    results = new Uri[n];
+                    for (int i = 0; i < n; i++) results[i] = clip.getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    // 单选：返回单个 Uri
+                    results = new Uri[]{ data.getData() };
+                }
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
