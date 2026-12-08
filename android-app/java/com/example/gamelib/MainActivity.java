@@ -1,12 +1,14 @@
 package com.example.gamelib;
 
 import android.app.Activity;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -22,6 +24,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URL;
@@ -109,6 +113,37 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+        // 扫码深链唤起：先记下，待页面加载完成后交给前端处理
+        handleShareIntent(getIntent());
+    }
+
+    /** 处理 mygamelib://share/?g=<base64url 游戏JSON> 深链 */
+    private void handleShareIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data == null || !"mygamelib".equals(data.getScheme())) return;
+        final String encoded = data.getQueryParameter("g");
+        if (encoded == null || encoded.length() == 0) return;
+        // 页面可能还没加载完，轮询等待 window.__onShareCode 就绪
+        final String js = "window.__onShareCode && window.__onShareCode(" + JSONObject.quote(encoded) + ")";
+        webView.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) webView.evaluateJavascript(
+                    "(function(){var done=false;try{done=eval(" + JSONObject.quote(js) + ");}catch(e){}" +
+                    "if(!done&&window.__shareRetry<40){window.__shareRetry=(window.__shareRetry||0)+1;" +
+                    "setTimeout(function(){" + js + "},150);}})()", null);
+            }
+        }, 600);
+        // 清空 intent 数据，避免旋转屏幕时重复弹出
+        intent.setData(null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
     }
 
     // ------------------------------------------------------------------
@@ -231,8 +266,8 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * 翻译简介为中文（调用用户配置的任意 OpenAI 兼容接口）。
-         * configJson: {"baseUrl":"...","apiKey":"...","model":"..."}
+         * 翻译简介为中文（免 Key：Google 免费端点优先，MyMemory 兜底）。
+         * configJson 保留兼容旧调用，已忽略，无需用户配置任何 Key。
          * 异步回调 window.__nativeCb(callbackId, jsonString)
          */
         @JavascriptInterface
@@ -240,12 +275,47 @@ public class MainActivity extends Activity {
             runAsync(new Runnable() {
                 @Override
                 public void run() {
-                    final String result = doTranslate(text, configJson);
+                    final String result = doTranslate(text);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
                             if (webView == null) return;
                             webView.evaluateJavascript("window.__nativeCb('" + callbackId + "', " + JSONObject.quote(result) + ")", null);
+                        }
+                    });
+                }
+            });
+        }
+
+        /**
+         * 系统分享：把一张或多张 base64 图片保存到相册后，用系统分享面板发出。
+         * imagesJson: ["data:image/png;base64,...", ...]  text: 附带文案
+         */
+        @JavascriptInterface
+        public void shareImages(final String imagesJson, final String text) {
+            runAsync(new Runnable() {
+                @Override
+                public void run() {
+                    final ArrayList<Uri> uris = saveImagesToGallery(imagesJson);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                if (uris == null || uris.isEmpty()) return;
+                                Intent intent;
+                                if (uris.size() == 1) {
+                                    intent = new Intent(Intent.ACTION_SEND);
+                                    intent.setType("image/*");
+                                    intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                                } else {
+                                    intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                                    intent.setType("image/*");
+                                    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                                }
+                                if (text != null && text.length() > 0) intent.putExtra(Intent.EXTRA_TEXT, text);
+                                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(Intent.createChooser(intent, "分享到"));
+                            } catch (Exception ignored) {}
                         }
                     });
                 }
@@ -373,136 +443,76 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // 翻译（任意 OpenAI 兼容接口 + 自动重试 + 结构化错误）
+    // 翻译（免 Key：Google 免费端点 + MyMemory 兜底 + 结构化错误）
     // ------------------------------------------------------------------
     /**
      * 返回结构化 JSON 字符串（永不返回 null）：
      *   成功 -> {"ok":true,"text":"译文"}
      *   失败 -> {"ok":false,"code":"...","msg":"给用户看的中文原因"}
      */
-    private String doTranslate(String text, String configJson) {
+    private String doTranslate(String text) {
         if (text == null || text.trim().length() == 0) {
             return jsonError("empty", "简介内容为空");
         }
-        String baseUrl = "";
-        String apiKey = "";
-        String model = "glm-4-flash";
+        // 主：Google 翻译免费端点（无需 Key）
         try {
-            JSONObject cfg = new JSONObject(configJson == null ? "" : configJson);
-            baseUrl = cfg.optString("baseUrl", "").trim();
-            apiKey = cfg.optString("apiKey", "").trim();
-            model = cfg.optString("model", "glm-4-flash").trim();
+            String t = googleFreeTranslate(text.trim());
+            if (t != null && t.trim().length() > 0) {
+                return jsonOk(t.trim());
+            }
         } catch (Exception ignored) {}
-        if (baseUrl.length() == 0) return jsonError("config", "请先在设置里配置接口地址");
-        if (apiKey.length() == 0) return jsonError("config", "请先在设置里配置 API Key");
-        if (model.length() == 0) return jsonError("config", "请先在设置里配置模型名称");
-
-        String lastCode = "unknown";
-        String lastMsg = "翻译失败，请稍后重试";
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            JSONObject r = callLLM(baseUrl, apiKey, model, text);
-            if (r.optBoolean("ok")) {
-                String t = r.optString("text", "").trim();
-                if (t.length() > 0) {
-                    try {
-                        JSONObject out = new JSONObject();
-                        out.put("ok", true);
-                        out.put("text", t);
-                        return out.toString();
-                    } catch (Exception ignored) {}
-                }
+        // 备：MyMemory 免费接口（无需 Key）
+        try {
+            String t = myMemoryTranslate(text.trim());
+            if (t != null && t.trim().length() > 0) {
+                return jsonOk(t.trim());
             }
-            lastCode = r.optString("code", "unknown");
-            lastMsg = r.optString("msg", "翻译失败，请稍后重试");
-            // 配置问题 / 密钥失效 / 额度不足：重试没有意义，直接返回
-            if ("auth".equals(lastCode) || "balance".equals(lastCode) || "config".equals(lastCode)) {
-                return jsonError(lastCode, lastMsg);
-            }
-            try { Thread.sleep(600L * attempt); } catch (InterruptedException ignored) {}
-        }
-        return jsonError(lastCode, lastMsg);
+        } catch (Exception ignored) {}
+        return jsonError("network", "翻译暂时不可用，请检查网络后重试");
     }
 
-    /**
-     * 调用一次 OpenAI 兼容接口，返回 JSONObject：
-     *   成功 -> {"ok":true,"text":"..."}
-     *   失败 -> {"ok":false,"code":"...","msg":"..."}
-     */
-    private JSONObject callLLM(String baseUrl, String apiKey, String model, String text) {
-        JSONObject out = new JSONObject();
-        HttpURLConnection conn = null;
-        try {
-            JSONObject req = new JSONObject();
-            req.put("model", model);
-            req.put("temperature", 0.2);
-            JSONArray msgs = new JSONArray();
-            JSONObject sys = new JSONObject();
-            sys.put("role", "system");
-            sys.put("content", "你是galgame视觉小说简介的翻译助手。把用户提供的英文或日文简介翻译成自然流畅、符合中文阅读习惯的中文。只输出译文本身，不要任何解释、不要引号、不要前后缀。");
-            msgs.put(sys);
-            JSONObject usr = new JSONObject();
-            usr.put("role", "user");
-            usr.put("content", text);
-            msgs.put(usr);
-            req.put("messages", msgs);
-
-            String endpoint = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-            conn = open(endpoint + "/chat/completions");
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty("Content-Type", "application/json");
-            conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-            conn.setDoOutput(true);
-            conn.getOutputStream().write(req.toString().getBytes("UTF-8"));
-
-            int code = conn.getResponseCode();
-            if (code == 200) {
-                String body = readAll(conn.getInputStream());
-                JSONObject root = new JSONObject(body);
-                JSONArray choices = root.optJSONArray("choices");
-                if (choices != null && choices.length() > 0) {
-                    JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
-                    if (msg != null) {
-                        String content = msg.optString("content");
-                        if (content != null && content.trim().length() > 0) {
-                            out.put("ok", true);
-                            out.put("text", content.trim());
-                            return out;
-                        }
-                    }
-                }
-                out.put("ok", false);
-                out.put("code", "empty");
-                out.put("msg", "翻译结果为空，请重试");
-            } else {
-                String errBody = readError(conn);
-                String zc = extractErrorCode(errBody);
-                out.put("ok", false);
-                if (code == 401 || code == 403) {
-                    out.put("code", "auth");
-                    out.put("msg", "API Key 无效或无权限，请检查设置");
-                } else if ("1113".equals(zc) || "1004".equals(zc)) {
-                    out.put("code", "balance");
-                    out.put("msg", "翻译额度已用完");
-                } else if (code == 429 || "1210".equals(zc) || "1301".equals(zc)) {
-                    out.put("code", "busy");
-                    out.put("msg", "翻译服务繁忙，请稍后再试");
-                } else {
-                    out.put("code", "http" + code);
-                    out.put("msg", "翻译服务暂时不可用（" + code + "）");
-                }
+    /** Google translate 非官方免费端点：GET translate_a/single?client=gtx */
+    private String googleFreeTranslate(String text) throws Exception {
+        String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=" + urlEncode(text);
+        String body = httpGet(url);
+        if (body == null || body.length() == 0) return null;
+        // 返回形如 [[["译文","原文",null,null,10]],null,"en"]，取第一个数组里所有片段拼接
+        JSONArray root = new JSONArray(body);
+        JSONArray segs = root.optJSONArray(0);
+        if (segs == null) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < segs.length(); i++) {
+            JSONArray seg = segs.optJSONArray(i);
+            if (seg != null && seg.length() > 0) {
+                String piece = seg.optString(0);
+                if (piece != null) sb.append(piece);
             }
-        } catch (SocketTimeoutException e) {
-            fail(out, "timeout", "翻译超时了，请重试");
-        } catch (UnknownHostException e) {
-            fail(out, "network", "没连上网，或接口地址有误");
-        } catch (IOException e) {
-            fail(out, "network", "网络连接失败，请检查网络");
-        } catch (Exception e) {
-            fail(out, "unknown", "翻译失败，请稍后重试");
-        } finally {
-            if (conn != null) { try { conn.disconnect(); } catch (Exception ignored) {} }
         }
-        return out;
+        return sb.toString();
+    }
+
+    /** MyMemory 免费接口兜底 */
+    private String myMemoryTranslate(String text) throws Exception {
+        String q = text.length() > 480 ? text.substring(0, 480) : text;
+        String url = "https://api.mymemory.translated.net/get?q=" + urlEncode(q) + "&langpair=en|zh-CN";
+        String body = httpGet(url);
+        if (body == null || body.length() == 0) return null;
+        JSONObject root = new JSONObject(body);
+        JSONObject data = root.optJSONObject("responseData");
+        String t = data != null ? data.optString("translatedText", "") : "";
+        if (t == null || t.length() == 0 || t.contains("MYMEMORY")) return null;
+        return t;
+    }
+
+    private String jsonOk(String text) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("text", text);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":true,\"text\":\"\"}";
+        }
     }
 
     private String readError(HttpURLConnection conn) {
@@ -531,6 +541,39 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return "{\"ok\":false,\"code\":\"unknown\",\"msg\":\"翻译失败\"}";
         }
+    }
+
+    /** 把前端传来的 base64 图片存进相册，返回 content Uri 列表 */
+    private ArrayList<Uri> saveImagesToGallery(String imagesJson) {
+        ArrayList<Uri> uris = new ArrayList<Uri>();
+        try {
+            JSONArray arr = new JSONArray(imagesJson == null ? "[]" : imagesJson);
+            for (int i = 0; i < arr.length(); i++) {
+                String dataUrl = arr.optString(i);
+                int comma = dataUrl.indexOf(',');
+                if (comma < 0) continue;
+                byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.NO_WRAP);
+                Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp == null) continue;
+                String name = "GamePoster_" + System.currentTimeMillis() + "_" + i + ".png";
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) continue;
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                if (os != null) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+                    os.flush();
+                    os.close();
+                }
+                uris.add(uri);
+                bmp.recycle();
+            }
+        } catch (Exception e) {
+            // 出错就返回已保存的部分
+        }
+        return uris;
     }
 
     private void fail(JSONObject o, String code, String msg) {
