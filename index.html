@@ -53,40 +53,31 @@ button { font-family:inherit; }
   pointer-events:none;
 }
 
-/* 漂浮光斑背景：3 个大模糊光球缓慢漂移，纯 transform 合成 */
+/* 漂浮光斑背景：2 个柔和光球缓慢漂移，纯 transform 合成，控制模糊半径降低 GPU 负担 */
 .bg-orbs { position:fixed; inset:0; z-index:-2; overflow:hidden; pointer-events:none; }
 .bg-orb {
-  position:absolute; border-radius:50%; filter:blur(60px);
-  will-change:transform; opacity:.5;
+  position:absolute; border-radius:50%; filter:blur(42px);
+  will-change:transform; opacity:.46;
 }
 .orb-a {
-  width:46vmax; height:46vmax; left:-12%; top:-10%;
-  background:radial-gradient(circle, #8ec5ff, #b6dcff 60%, transparent 72%);
-  animation:orbDriftA 26s ease-in-out infinite alternate;
+  width:38vmax; height:38vmax; left:-10%; top:-8%;
+  background:radial-gradient(circle, #9fd0ff, #c6e4ff 62%, transparent 72%);
+  animation:orbDriftA 30s ease-in-out infinite alternate;
 }
 .orb-b {
-  width:40vmax; height:40vmax; right:-14%; top:24%;
-  background:radial-gradient(circle, #ffb6cf, #ffd4e4 60%, transparent 72%);
-  animation:orbDriftB 32s ease-in-out infinite alternate;
-}
-.orb-c {
-  width:50vmax; height:50vmax; left:22%; bottom:-22%;
-  background:radial-gradient(circle, #b8e0f5, #d7f0e4 60%, transparent 72%);
-  animation:orbDriftC 30s ease-in-out infinite alternate;
+  width:34vmax; height:34vmax; right:-12%; bottom:-14%;
+  background:radial-gradient(circle, #ffc0d6, #ffdcea 62%, transparent 72%);
+  animation:orbDriftB 36s ease-in-out infinite alternate;
 }
 @keyframes orbDriftA {
   0%   { transform:translate3d(0,0,0) scale(1); }
-  100% { transform:translate3d(12vw, 10vh, 0) scale(1.15); }
+  100% { transform:translate3d(11vw, 9vh, 0) scale(1.12); }
 }
 @keyframes orbDriftB {
-  0%   { transform:translate3d(0,0,0) scale(1.05); }
-  100% { transform:translate3d(-14vw, -8vh, 0) scale(.9); }
+  0%   { transform:translate3d(0,0,0) scale(1.06); }
+  100% { transform:translate3d(-12vw, -9vh, 0) scale(.92); }
 }
-@keyframes orbDriftC {
-  0%   { transform:translate3d(0,0,0) scale(1); }
-  100% { transform:translate3d(10vw, -12vh, 0) scale(1.12); }
-}
-[data-theme="dark"] .bg-orb { opacity:.32; }
+[data-theme="dark"] .bg-orb { opacity:.28; }
 @media (prefers-reduced-motion:reduce) {
   .bg-orb { animation:none !important; }
 }
@@ -147,17 +138,17 @@ button { font-family:inherit; }
   28%  { opacity:.85; }
   100% { translate:160% 0;  opacity:0; }
 }
-/* 常驻：书本轻微 3D 呼吸式倾斜，错落相位让整架书不同步 */
+/* 常驻：书本轻微 3D 呼吸式倾斜，幅度收敛更柔和、周期拉长更省电 */
 @keyframes bookFloatTilt {
-  0%,100% { transform:perspective(850px) rotateY(-6deg) rotateX(3deg); }
-  50%     { transform:perspective(850px) rotateY(6deg)  rotateX(-3deg); }
+  0%,100% { transform:perspective(900px) rotateY(-3.5deg) rotateX(1.6deg); }
+  50%     { transform:perspective(900px) rotateY(3.5deg)  rotateX(-1.6deg); }
 }
 .grid .book {
   animation:
-    bookSheenIn .52s cubic-bezier(.2,.8,.2,1) both,
-    bookFloatTilt 9s ease-in-out infinite;
+    bookSheenIn .5s cubic-bezier(.2,.8,.2,1) both,
+    bookFloatTilt 12s ease-in-out infinite;
   animation-delay:
-    calc(var(--i,0) * 55ms),
+    calc(var(--i,0) * 45ms),
     calc(.6s + var(--i,0) * -0.5s);
   /* 入场动画始终播放；悬浮倾斜默认暂停，仅视口内卡片启用 */
   animation-play-state:running, paused;
@@ -444,8 +435,8 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   border:none; background:#e0556a; color:#fff; font-size:13px; line-height:20px; cursor:pointer;
 }
 .share-shots .shot-add {
-  width:60px; height:60px; border-radius:8px; border:1.5px dashed var(--sky);
-  background:transparent; color:var(--sky-ink); font-size:22px; cursor:pointer;
+  min-width:60px; height:60px; padding:0 12px; border-radius:8px; border:1.5px dashed var(--sky);
+  background:transparent; color:var(--sky-ink); font-size:13px; white-space:nowrap; cursor:pointer;
 }
 .poster-preview { margin-top:14px; text-align:center; }
 .poster-preview img { width:200px; max-width:100%; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.25); }
@@ -669,7 +660,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
 <div class="bg-orbs" aria-hidden="true">
   <span class="bg-orb orb-a"></span>
   <span class="bg-orb orb-b"></span>
-  <span class="bg-orb orb-c"></span>
 </div>
 
 <!-- 顶部栏 -->
@@ -805,10 +795,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
             <em id="ratingLabel">未评分</em>
           </div>
         </div>
-        <div class="form-row">
-          <div class="form-field"><label>游玩时长</label><input id="fHours" type="text" placeholder="例如 42.5h"></div>
-          <div class="form-field"><label>我的评分(数值)</label><input id="fScore" type="text" placeholder="例如 9.2"></div>
-        </div>
+        <div class="form-field"><label>我的评分(数值)</label><input id="fScore" type="text" placeholder="例如 9.2"></div>
         <div class="form-field"><label>通关/入坑日期</label><input id="fFinish" type="text" placeholder="例如 2024.05"></div>
         <div class="form-field"><label>一句话感想</label><input id="fNote" type="text" placeholder="写一句当时最想说的话…"></div>
       </div>
@@ -1124,13 +1111,12 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   }
   // 已玩卡片的游玩信息条
   function playBarHtml(g) {
-    var has = (g.rating && g.rating > 0) || g.hours || g.score || g.finish || g.note;
+    var has = (g.rating && g.rating > 0) || g.score || g.finish || g.note;
     if (!has) return "";
     var h = '<div class="playbar"><div class="pb-inner">';
     if (g.rating && g.rating > 0) h += '<div class="pb-stars">' + "★".repeat(g.rating) + "☆".repeat(5 - g.rating) + '</div>';
     var stats = [];
     if (g.score) stats.push("评分 " + esc(g.score));
-    if (g.hours) stats.push(esc(g.hours));
     if (g.finish) stats.push(esc(g.finish));
     if (stats.length) h += '<div class="pb-stats"><span>' + stats.join("</span><span>") + '</span></div>';
     if (g.note) h += '<div class="pb-note">' + esc(g.note) + '</div>';
@@ -1138,13 +1124,12 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     return h;
   }
   function detailPlayHtml(g){
-    var has=(g.rating&&g.rating>0)||g.hours||g.score||g.finish||g.note;
+    var has=(g.rating&&g.rating>0)||g.score||g.finish||g.note;
     if(!has) return "";
     var h='<div class="detail-play">';
     if(g.rating&&g.rating>0) h+='<div class="dp-stars">'+("★".repeat(g.rating)+"☆".repeat(5-g.rating))+'</div>';
     var stats=[];
     if(g.score) stats.push("我的评分 "+esc(g.score));
-    if(g.hours) stats.push("时长 "+esc(g.hours));
     if(g.finish) stats.push("日期 "+esc(g.finish));
     if(stats.length) h+='<div class="dp-stats">'+stats.join(" · ")+'</div>';
     if(g.note) h+='<div class="dp-note">“'+esc(g.note)+'”</div>';
@@ -1478,7 +1463,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     else { $("#uploadPreview").style.display = "none"; $("#uploadHint").style.display = "block"; editingImage = null; }
     $("#fShelf").value = statusOf(id);
     // 游玩记录字段
-    $("#fHours").value = g.hours || "";
     $("#fScore").value = g.score || "";
     $("#fFinish").value = g.finish || "";
     $("#fNote").value = g.note || "";
@@ -1731,7 +1715,6 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     // 游玩记录（仅已玩）
     if (shelf === "played") {
       g.rating = editingRating || 0;
-      g.hours = $("#fHours").value.trim();
       g.score = $("#fScore").value.trim();
       g.finish = $("#fFinish").value.trim();
       g.note = $("#fNote").value.trim();
@@ -1927,13 +1910,13 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     var payload = {
       n: g.name || "", d: g.dev || "", y: g.year || "",
       i: (g.intro || "").slice(0, 120), t: (g.tags || []).slice(0,3),
-      r: g.rating || 0, h: g.hours || "", s: g.score || "", f: g.finish || "", o: g.note || ""
+      r: g.rating || 0, s: g.score || "", f: g.finish || "", o: g.note || ""
     };
     return "mygamelib://share/?g=" + b64urlEncode(JSON.stringify(payload));
   }
 
   function openShare(g){
-    shareState = { game: g, tpl: loadShareTpl(), cover: coverOf(g), shots: [] };
+    shareState = { game: g, tpl: loadShareTpl(), cover: coverOf(g), shots: [], coverImg:null, qrImg:null, assetsReady:false, prepToken:0 };
     var tpl = $("#shareTpl").querySelectorAll("button");
     for (var i=0;i<tpl.length;i++) tpl[i].classList.toggle("active", tpl[i].dataset.tpl === shareState.tpl);
     $("#shareNote").value = "";
@@ -1941,6 +1924,37 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     $("#posterPreview").innerHTML = "";
     renderShots();
     $("#shareMask").classList.add("show");
+    prepareShareAssets(); // 后台并行预生成二维码 + 本地化封面，点生成时即可秒出
+  }
+
+  // 预准备海报素材：二维码（本地生成）+ 封面（远程先用桥接下载成 dataURL，既提速又避免 canvas 跨域污染）
+  function prepareShareAssets(){
+    var st = shareState; if (!st) return;
+    var token = ++st.prepToken;          // 防止换封面时旧回调覆盖新结果
+    st.assetsReady = false;
+    var pending = 2;
+    function done(){ if (--pending <= 0 && token === st.prepToken) st.assetsReady = true; }
+
+    // 二维码：深链只依赖游戏本身，与安利语无关，可提前生成
+    loadImg(qrDataUrl(shareDeepLink(st.game)), function(img){ st.qrImg = img; done(); });
+
+    // 封面：本地 dataURL 直接加载；远程 URL 走桥接下载成本地 dataURL
+    var src = st.cover;
+    function loadCover(s){ loadImg(s, function(img){ st.coverImg = img; done(); }); }
+    if (src && src.indexOf("data:") === 0) {
+      loadCover(src);
+    } else if (src && /^https?:\/\//.test(src) && hasBridge && window.AndroidBridge.downloadImage) {
+      var cbId = "s" + (++searchCbSeq);
+      searchCbs[cbId] = function(b64){
+        var safe = (b64 && b64.indexOf("data:image") === 0) ? b64 : PLACEHOLDER;
+        if (token === st.prepToken) { st.cover = safe; $("#shareCoverPreview").src = safe; }
+        loadCover(safe);
+      };
+      try { window.AndroidBridge.downloadImage(src, cbId); }
+      catch(e){ loadCover(PLACEHOLDER); }
+    } else {
+      loadCover(PLACEHOLDER);
+    }
   }
   function renderShots(){
     var box = $("#shareShots");
@@ -1963,7 +1977,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
   $("#btnShareCover").addEventListener("click", function(){ $("#shareCoverInput").click(); });
   $("#shareCoverInput").addEventListener("change", function(e){
     var f=e.target.files[0]; if(!f)return;
-    processImage(f, function(dataUrl){ shareState.cover=dataUrl; $("#shareCoverPreview").src=dataUrl; toast("封面已临时替换 ✦"); }, 720);
+    processImage(f, function(dataUrl){ shareState.cover=dataUrl; $("#shareCoverPreview").src=dataUrl; prepareShareAssets(); toast("封面已临时替换 ✦"); }, 720);
     e.target.value="";
   });
   $("#shareShotInput").addEventListener("change", function(e){
@@ -2006,19 +2020,23 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     return lines.length;
   }
 
-  // 生成海报 Canvas（三种模板），返回 canvas
+  // 生成海报 Canvas（三种模板）：素材已预生成则同步绘制，秒出；否则兜底现场加载
   function buildPoster(cb){
-    var g=shareState.game, tpl=shareState.tpl, note=$("#shareNote").value.trim();
-    var deep=shareDeepLink(g);
+    var st=shareState, g=st.game, tpl=st.tpl, note=$("#shareNote").value.trim();
     var W=750,H=1180;
     var canvas=$("#posterCanvas"); canvas.width=W; canvas.height=H;
     var ctx=canvas.getContext("2d");
-    loadImg(shareState.cover, function(coverImg){
-      loadImg(qrDataUrl(deep), function(qrImg){
-        drawTemplate(ctx,tpl,g,note,coverImg,qrImg,W,H);
-        cb(canvas);
-      });
-    });
+    function draw(){ drawTemplate(ctx,tpl,g,note,st.coverImg,st.qrImg,W,H); cb(canvas); }
+    if (st.assetsReady && st.coverImg && st.qrImg) { draw(); return; }
+    // 兜底：用户打开弹窗就立刻点生成，素材还没准备好
+    var needCov=!st.coverImg, needQr=!st.qrImg, pending=(needCov?1:0)+(needQr?1:0);
+    if (!pending) { draw(); return; }
+    function tick(){ if (--pending<=0) draw(); }
+    if (needCov) {
+      var src=(st.cover && st.cover.indexOf("data:")===0)?st.cover:PLACEHOLDER;
+      loadImg(src, function(img){ st.coverImg=img; tick(); });
+    }
+    if (needQr) loadImg(qrDataUrl(shareDeepLink(g)), function(img){ st.qrImg=img; tick(); });
   }
 
   function drawTemplate(ctx,tpl,g,note,coverImg,qrImg,W,H){
@@ -2079,7 +2097,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     if(!hasBridge || !window.AndroidBridge.shareImages){ toast("此功能需在 App 内使用"); return; }
     var btn=this; btn.disabled=true; btn.textContent="生成中…";
     buildPoster(function(canvas){
-      var poster=canvas.toDataURL("image/png");
+      var poster=canvas.toDataURL("image/jpeg", 0.92);
       $("#posterPreview").innerHTML='<img src="'+poster+'" alt="海报预览">';
       var imgs=[poster].concat(shareState.shots);
       var text=shareState.game.name+" — "+(shareState.game.note||"推荐给你一款好游戏")+" （来自我的游戏库）";
@@ -2099,7 +2117,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       if(!d || !d.n) return false;
       incomingData=d;
       var star=d.r?("★".repeat(d.r)+"☆".repeat(5-d.r)):"";
-      var meta=[d.d,d.y,d.h?("时长"+d.h):"",d.s?("评分"+d.s):""].filter(Boolean).join(" · ");
+      var meta=[d.d,d.y,d.s?("评分"+d.s):""].filter(Boolean).join(" · ");
       $("#incomingBody").innerHTML=
         '<div class="incoming-card">'+
           '<div style="width:84px;height:112px;border-radius:10px;background:linear-gradient(160deg,#eaf3fb,#ffe3ea);display:grid;place-items:center;color:#4a90d9;font-size:34px;flex:none">🕮</div>'+
@@ -2121,7 +2139,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       id:"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
       name:d.n, dev:d.d||"未知开发商", year:d.y||"", intro:d.i||"（来自朋友分享）",
       tags:Array.isArray(d.t)?d.t:[], cover:null,
-      rating:d.r||0, hours:d.h||"", score:d.s||"", finish:d.f||"", note:d.o||""
+      rating:d.r||0, score:d.s||"", finish:d.f||"", note:d.o||""
     };
     if(shelf==="played") state.played.push(g); else state.unplayed.push(g);
     save(); render();
