@@ -920,7 +920,7 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
       <div class="form-field">
         <label>附加截图（可选，最多 3 张）</label>
         <div class="share-shots" id="shareShots"><button class="shot-add" id="btnAddShot" type="button">+ 添加图片</button></div>
-        <div class="set-hint">微信可能只发 1 张，其余平台支持多图；发不出去会自动只发海报</div>
+        <div class="set-hint">截图会拼在海报下方合成一张长图，微信、QQ 等所有平台都能完整发出</div>
       </div>
       <button class="btn btn-add" id="btnGenPoster" type="button" style="width:100%">✨ 生成并分享</button>
       <canvas id="posterCanvas" style="display:none"></canvas>
@@ -2093,19 +2093,45 @@ footer a { color:var(--sky-deep); cursor:pointer; text-decoration:none; }
     }
   }
 
+  // 把海报与附加截图垂直拼成一张长图：单图分享，兼容微信等不支持多图的平台
+  function buildShareCanvas(base, cb){
+    var shots=shareState.shots||[];
+    if(!shots.length){ cb(base); return; }
+    var imgs=new Array(shots.length), left=shots.length;
+    function done(){
+      var gap=12, W=base.width;
+      var hs=imgs.map(function(im){ return im?Math.round(im.height*W/im.width):0; });
+      var totalH=base.height;
+      hs.forEach(function(h){ if(h>0) totalH+=h+gap; });
+      var out=document.createElement("canvas"); out.width=W; out.height=totalH;
+      var ctx=out.getContext("2d");
+      ctx.fillStyle="#eef2f7"; ctx.fillRect(0,0,W,totalH);
+      ctx.drawImage(base,0,0);
+      var y=base.height;
+      imgs.forEach(function(im,i){
+        if(im){ ctx.drawImage(im,0,y+gap,W,hs[i]); y+=hs[i]+gap; }
+      });
+      cb(out);
+    }
+    shots.forEach(function(src,i){
+      loadImg(src, function(im){ imgs[i]=im; if(--left<=0) done(); });
+    });
+  }
+
   $("#btnGenPoster").addEventListener("click", function(){
     if(!hasBridge || !window.AndroidBridge.shareImages){ toast("此功能需在 App 内使用"); return; }
     var btn=this; btn.disabled=true; btn.textContent="生成中…";
     buildPoster(function(canvas){
-      var poster=canvas.toDataURL("image/jpeg", 0.92);
-      $("#posterPreview").innerHTML='<img src="'+poster+'" alt="海报预览">';
-      var imgs=[poster].concat(shareState.shots);
-      var text=shareState.game.name+" — "+(shareState.game.note||"推荐给你一款好游戏")+" （来自我的游戏库）";
-      try{
-        window.AndroidBridge.shareImages(JSON.stringify(imgs), text);
-        toast("海报已生成，选择分享平台吧 ✦");
-      }catch(e){ toast("分享调用失败，可长按预览图保存"); }
-      btn.disabled=false; btn.textContent="✨ 生成并分享";
+      buildShareCanvas(canvas, function(finalCanvas){
+        var poster=finalCanvas.toDataURL("image/jpeg", 0.9);
+        $("#posterPreview").innerHTML='<img src="'+poster+'" alt="海报预览">';
+        var text=shareState.game.name+" — "+(shareState.game.note||"推荐给你一款好游戏")+" （来自我的游戏库）";
+        try{
+          window.AndroidBridge.shareImages(JSON.stringify([poster]), text);
+          toast(shareState.shots.length ? "长图已生成（含截图），选择平台分享吧 ✦" : "海报已生成，选择分享平台吧 ✦");
+        }catch(e){ toast("分享调用失败，可长按预览图保存"); }
+        btn.disabled=false; btn.textContent="✨ 生成并分享";
+      });
     });
   });
 
